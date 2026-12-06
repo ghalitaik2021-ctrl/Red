@@ -10,6 +10,10 @@ import 'models.dart';
 const supabaseUrl = 'https://jydjaztpyieaaunzmftk.supabase.co';
 const supabaseKey = 'sb_publishable_pSz_ApDvvtrY5JbuAPFvlA_ZNjaEkf-';
 
+/// Website where customers add their playlist with their MAC + Device Key.
+const websiteUrl = 'https://ghalitaik2021-ctrl.github.io/Red/';
+const websiteLabel = 'ghalitaik2021-ctrl.github.io/Red';
+
 class DeviceRecord {
   final String mac;
   final List<Playlist> playlists;
@@ -51,6 +55,17 @@ class Cloud {
       await p.setString('device_mac', mac);
     }
     return mac;
+  }
+
+  /// 6-digit key shown next to the MAC; required on the website.
+  static Future<String> deviceKey() async {
+    final p = await SharedPreferences.getInstance();
+    var key = p.getString('device_key');
+    if (key == null) {
+      key = (100000 + Random.secure().nextInt(900000)).toString();
+      await p.setString('device_key', key);
+    }
+    return key;
   }
 
   static String _stableId(String s) {
@@ -105,8 +120,12 @@ class Cloud {
     throw AppException(msg);
   }
 
-  static Future<List<Playlist>> devicePlaylists(String mac) async =>
-      parsePlaylists(await _rpc('device_playlists', {'p_mac': mac}));
+  static Future<List<Playlist>> devicePlaylists() async {
+    final mac = await deviceMac();
+    final key = await deviceKey();
+    return parsePlaylists(
+        await _rpc('device_playlists', {'p_mac': mac, 'p_key': key}));
+  }
 
   static Future<List<DeviceRecord>> adminList(String password) async {
     final r = await _rpc('admin_list', {'p_password': password});

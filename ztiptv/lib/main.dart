@@ -54,7 +54,7 @@ class _StartScreenState extends State<StartScreen> {
   Future<void> _go() async {
     List<Playlist> list;
     try {
-      list = await Cloud.devicePlaylists(await Cloud.deviceMac());
+      list = await Cloud.devicePlaylists();
       await Storage.savePlaylists(list);
     } catch (_) {
       list = await Storage.playlists(); // offline: use the last known list

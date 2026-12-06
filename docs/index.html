@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ZTIPTV – Gérer ma playlist</title>
+<link rel="icon" href="icon.png">
+<style>
+  :root {
+    --bg: #0b1220; --panel: #131c2e; --line: #24314d; --text: #e8eefc;
+    --muted: #93a1c0; --cyan: #00b4d8; --violet: #7b2ff7; --red: #ff5c7a; --green: #2ee59d;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: var(--text); background: var(--bg);
+    background-image:
+      radial-gradient(900px 500px at 10% -10%, rgba(0,180,216,.25), transparent 60%),
+      radial-gradient(800px 500px at 110% 10%, rgba(123,47,247,.28), transparent 60%),
+      radial-gradient(700px 400px at 50% 120%, rgba(255,92,122,.18), transparent 60%);
+  }
+  header { display: flex; align-items: center; gap: 14px; padding: 22px 24px; max-width: 980px; margin: 0 auto; }
+  header img { width: 52px; height: 52px; border-radius: 14px; }
+  .logo { font-size: 30px; font-weight: 900; letter-spacing: 4px;
+    background: linear-gradient(90deg, var(--cyan), var(--violet)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  main { max-width: 980px; margin: 0 auto; padding: 0 20px 60px; }
+  .hero { text-align: center; margin: 18px 0 28px; }
+  .hero h1 { font-size: clamp(26px, 5vw, 40px); margin: 0 0 8px; }
+  .hero p { color: var(--muted); margin: 0; font-size: 17px; }
+  .card { background: rgba(19,28,46,.9); border: 1px solid var(--line); border-radius: 20px; padding: 26px; max-width: 520px; margin: 0 auto 22px; box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+  .card h2 { margin: 0 0 18px; font-size: 20px; }
+  label { display: block; font-size: 14px; color: var(--muted); margin: 14px 0 6px; }
+  input { width: 100%; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--line); background: #0d1526; color: var(--text); font-size: 17px; outline: none; }
+  input:focus { border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(0,180,216,.2); }
+  input.mono { font-family: ui-monospace, Menlo, Consolas, monospace; letter-spacing: 1.5px; text-transform: uppercase; }
+  button { cursor: pointer; border: 0; border-radius: 12px; padding: 14px 18px; font-size: 16px; font-weight: 700; color: white; }
+  .primary { width: 100%; margin-top: 20px; background: linear-gradient(90deg, var(--cyan), var(--violet)); }
+  .primary:disabled { opacity: .6; cursor: wait; }
+  .ghost { background: transparent; color: var(--muted); border: 1px solid var(--line); padding: 10px 14px; font-size: 14px; }
+  .danger { background: rgba(255,92,122,.15); color: var(--red); padding: 10px 14px; font-size: 14px; }
+  .msg { margin-top: 14px; padding: 12px 14px; border-radius: 12px; font-size: 15px; display: none; }
+  .msg.err { display: block; background: rgba(255,92,122,.12); color: var(--red); }
+  .msg.ok { display: block; background: rgba(46,229,157,.12); color: var(--green); }
+  .device { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px; }
+  .device .mac { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 18px; font-weight: 700; color: var(--cyan); }
+  .pl { display: flex; align-items: center; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; margin-top: 10px; background: #0d1526; }
+  .pl .info { flex: 1; min-width: 0; }
+  .pl .name { font-weight: 700; }
+  .pl .url { color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .empty { color: var(--muted); text-align: center; padding: 18px 0 6px; }
+  .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin: 34px 0 0; }
+  .step { background: rgba(19,28,46,.7); border: 1px solid var(--line); border-radius: 16px; padding: 18px; }
+  .step b { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; margin-bottom: 8px;
+    background: linear-gradient(135deg, var(--cyan), var(--violet)); }
+  .step p { margin: 0; color: var(--muted); }
+  footer { text-align: center; color: var(--muted); font-size: 13px; padding: 20px; }
+  .hidden { display: none; }
+</style>
+</head>
+<body>
+<header>
+  <img src="icon.png" alt="">
+  <div class="logo">ZTIPTV</div>
+</header>
+
+<main>
+  <section class="hero">
+    <h1>Gérer ma playlist</h1>
+    <p>Ajoutez votre lien M3U à votre appareil en quelques secondes.</p>
+  </section>
+
+  <!-- Login -->
+  <div class="card" id="loginCard">
+    <h2>Connexion à votre appareil</h2>
+    <form id="loginForm">
+      <label for="mac">Adresse MAC</label>
+      <input id="mac" class="mono" placeholder="AA:BB:CC:DD:EE:FF" autocomplete="off" required>
+      <label for="key">Device Key</label>
+      <input id="key" class="mono" placeholder="123456" inputmode="numeric" autocomplete="off" required>
+      <button class="primary" id="loginBtn" type="submit">Connexion</button>
+      <div class="msg" id="loginMsg"></div>
+    </form>
+  </div>
+
+  <!-- Playlists -->
+  <div class="card hidden" id="plCard">
+    <div class="device">
+      <div>
+        <div style="color:var(--muted);font-size:13px">Appareil</div>
+        <div class="mac" id="devMac"></div>
+      </div>
+      <button class="ghost" id="logout" type="button">Déconnexion</button>
+    </div>
+    <h2 style="margin-top:18px">Mes playlists</h2>
+    <div id="list"></div>
+    <div class="msg" id="listMsg"></div>
+  </div>
+
+  <div class="card hidden" id="addCard">
+    <h2>Ajouter une playlist</h2>
+    <form id="addForm">
+      <label for="plName">Nom</label>
+      <input id="plName" placeholder="Ex : Mon abonnement">
+      <label for="plUrl">Lien M3U</label>
+      <input id="plUrl" placeholder="http://..." required>
+      <button class="primary" id="addBtn" type="submit">Ajouter la playlist</button>
+      <div class="msg" id="addMsg"></div>
+    </form>
+  </div>
+
+  <section class="steps">
+    <div class="step"><b>1</b><p>Ouvrez l'application <strong>ZTIPTV</strong> : votre adresse MAC et votre Device Key s'affichent.</p></div>
+    <div class="step"><b>2</b><p>Entrez-les ici, puis ajoutez le lien M3U de votre abonnement.</p></div>
+    <div class="step"><b>3</b><p>Dans l'application, appuyez sur <strong>Actualiser</strong> : vos chaînes apparaissent.</p></div>
+  </section>
+</main>
+
+<footer>ZTIPTV est un lecteur multimédia et ne fournit aucun contenu.</footer>
+
+<script>
+const SUPABASE_URL = 'https://jydjaztpyieaaunzmftk.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_pSz_ApDvvtrY5JbuAPFvlA_ZNjaEkf-';
+
+let session = null;      // { mac, key }
+let playlists = [];
+
+const $ = (id) => document.getElementById(id);
+
+function show(el, text, kind) {
+  el.textContent = text;
+  el.className = 'msg ' + (kind || 'err');
+}
+function hide(el) { el.className = 'msg'; }
+
+async function rpc(fn, body) {
+  let res;
+  try {
+    res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
+      method: 'POST',
+      headers: { 'apikey': SUPABASE_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  } catch (e) {
+    throw new Error('Pas de connexion Internet.');
+  }
+  const text = await res.text();
+  if (!res.ok) {
+    let msg = 'Erreur serveur (' + res.status + ')';
+    try { msg = JSON.parse(text).message || msg; } catch (_) {}
+    throw new Error(msg);
+  }
+  return text ? JSON.parse(text) : null;
+}
+
+function normMac(v) {
+  const hex = v.toUpperCase().replace(/[^0-9A-F]/g, '');
+  if (hex.length !== 12) return null;
+  return hex.match(/.{2}/g).join(':');
+}
+
+function render() {
+  $('devMac').textContent = session.mac;
+  const list = $('list');
+  list.innerHTML = '';
+  if (!playlists.length) {
+    list.innerHTML = '<div class="empty">Aucune playlist pour le moment.</div>';
+    return;
+  }
+  playlists.forEach((p, i) => {
+    const row = document.createElement('div');
+    row.className = 'pl';
+    const info = document.createElement('div');
+    info.className = 'info';
+    const n = document.createElement('div'); n.className = 'name'; n.textContent = p.name || ('Playlist ' + (i + 1));
+    const u = document.createElement('div'); u.className = 'url'; u.textContent = p.url;
+    info.append(n, u);
+    const del = document.createElement('button');
+    del.className = 'danger'; del.type = 'button'; del.textContent = 'Supprimer';
+    del.onclick = () => removeAt(i);
+    row.append(info, del);
+    list.append(row);
+  });
+}
+
+async function save(next) {
+  await rpc('web_save', { p_mac: session.mac, p_key: session.key, p_playlists: next });
+  playlists = next;
+  render();
+}
+
+async function removeAt(i) {
+  if (!confirm('Supprimer cette playlist ?')) return;
+  try {
+    await save(playlists.filter((_, j) => j !== i));
+    show($('listMsg'), 'Playlist supprimée. Appuyez sur Actualiser dans l\'application.', 'ok');
+  } catch (e) { show($('listMsg'), e.message); }
+}
+
+$('loginForm').onsubmit = async (e) => {
+  e.preventDefault();
+  hide($('loginMsg'));
+  const mac = normMac($('mac').value);
+  const key = $('key').value.trim();
+  if (!mac) return show($('loginMsg'), 'Adresse MAC invalide (format AA:BB:CC:DD:EE:FF).');
+  if (!key) return show($('loginMsg'), 'Entrez la Device Key affichée dans l\'application.');
+  $('loginBtn').disabled = true;
+  try {
+    const res = await rpc('web_login', { p_mac: mac, p_key: key });
+    session = { mac, key };
+    playlists = Array.isArray(res) ? res : [];
+    try { localStorage.setItem('ztiptv_session', JSON.stringify(session)); } catch (_) {}
+    $('loginCard').classList.add('hidden');
+    $('plCard').classList.remove('hidden');
+    $('addCard').classList.remove('hidden');
+    render();
+  } catch (err) {
+    show($('loginMsg'), err.message);
+  } finally {
+    $('loginBtn').disabled = false;
+  }
+};
+
+$('addForm').onsubmit = async (e) => {
+  e.preventDefault();
+  hide($('addMsg'));
+  const url = $('plUrl').value.trim();
+  if (!/^https?:\/\//i.test(url)) return show($('addMsg'), 'Le lien doit commencer par http:// ou https://');
+  const name = $('plName').value.trim() || ('Playlist ' + (playlists.length + 1));
+  $('addBtn').disabled = true;
+  try {
+    await save([...playlists, { name, url }]);
+    $('plName').value = ''; $('plUrl').value = '';
+    show($('addMsg'), 'Playlist ajoutée ✓ Appuyez sur Actualiser dans l\'application.', 'ok');
+  } catch (err) {
+    show($('addMsg'), err.message);
+  } finally {
+    $('addBtn').disabled = false;
+  }
+};
+
+$('logout').onclick = () => {
+  session = null; playlists = [];
+  try { localStorage.removeItem('ztiptv_session'); } catch (_) {}
+  $('plCard').classList.add('hidden');
+  $('addCard').classList.add('hidden');
+  $('loginCard').classList.remove('hidden');
+};
+
+// Prefill from the last visit or from a link like ?mac=..&key=..
+(function prefill() {
+  const q = new URLSearchParams(location.search);
+  let s = null;
+  try { s = JSON.parse(localStorage.getItem('ztiptv_session') || 'null'); } catch (_) {}
+  const mac = q.get('mac') || (s && s.mac);
+  const key = q.get('key') || (s && s.key);
+  if (mac) $('mac').value = mac;
+  if (key) $('key').value = key;
+})();
+</script>
+</body>
+</html>
