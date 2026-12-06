@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
 
-import 'screens/home_screen.dart';
+import 'models.dart';
+import 'screens/dashboard_screen.dart';
+import 'screens/playlists_screen.dart';
+import 'storage.dart';
+import 'widgets/common.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -23,9 +27,69 @@ class ZtApp extends StatelessWidget {
           seedColor: const Color(0xFF00B4D8),
           brightness: Brightness.dark,
         ),
-        scaffoldBackgroundColor: const Color(0xFF0B1220),
+        scaffoldBackgroundColor: kBg,
+        appBarTheme: const AppBarTheme(backgroundColor: kBg),
       ),
-      home: const HomeScreen(),
+      home: const StartScreen(),
+    );
+  }
+}
+
+/// Opens the last used playlist, or the playlist manager the first time.
+class StartScreen extends StatefulWidget {
+  const StartScreen({super.key});
+
+  @override
+  State<StartScreen> createState() => _StartScreenState();
+}
+
+class _StartScreenState extends State<StartScreen> {
+  @override
+  void initState() {
+    super.initState();
+    _go();
+  }
+
+  Future<void> _go() async {
+    final list = await Storage.playlists();
+    final id = await Storage.activeId();
+    Playlist? active;
+    for (final p in list) {
+      if (p.id == id) active = p;
+    }
+    if (!mounted) return;
+    final Widget next = active != null
+        ? DashboardScreen(playlist: active)
+        : const PlaylistsScreen();
+    Navigator.of(context)
+        .pushReplacement(MaterialPageRoute(builder: (_) => next));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return const Scaffold(body: Center(child: ZtLogo(size: 48)));
+  }
+}
+
+class ZtLogo extends StatelessWidget {
+  final double size;
+  const ZtLogo({super.key, this.size = 28});
+
+  @override
+  Widget build(BuildContext context) {
+    return ShaderMask(
+      shaderCallback: (r) => const LinearGradient(
+        colors: [Color(0xFF00B4D8), Color(0xFF7B2FF7)],
+      ).createShader(r),
+      child: Text(
+        'ZTIPTV',
+        style: TextStyle(
+          fontSize: size,
+          fontWeight: FontWeight.w900,
+          letterSpacing: 3,
+          color: Colors.white,
+        ),
+      ),
     );
   }
 }

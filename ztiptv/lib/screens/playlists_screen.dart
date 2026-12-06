@@ -2,16 +2,16 @@ import 'package:flutter/material.dart';
 
 import '../models.dart';
 import '../storage.dart';
-import 'channels_screen.dart';
+import 'dashboard_screen.dart';
 
-class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+class PlaylistsScreen extends StatefulWidget {
+  const PlaylistsScreen({super.key});
 
   @override
-  State<HomeScreen> createState() => _HomeScreenState();
+  State<PlaylistsScreen> createState() => _PlaylistsScreenState();
 }
 
-class _HomeScreenState extends State<HomeScreen> {
+class _PlaylistsScreenState extends State<PlaylistsScreen> {
   List<Playlist> _playlists = [];
   bool _loading = true;
 
@@ -47,6 +47,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     await Storage.savePlaylists(list);
     setState(() => _playlists = list);
+    if (i < 0 && list.length == 1) _open(result);
   }
 
   Future<void> _delete(Playlist p) async {
@@ -70,12 +71,17 @@ class _HomeScreenState extends State<HomeScreen> {
     await Storage.savePlaylists(list);
     await Storage.deleteCache(p.id);
     await Storage.setFavorites(p.id, {});
+    if (await Storage.activeId() == p.id) await Storage.setActiveId(null);
     setState(() => _playlists = list);
   }
 
-  void _open(Playlist p) {
-    Navigator.of(context)
-        .push(MaterialPageRoute(builder: (_) => ChannelsScreen(playlist: p)));
+  Future<void> _open(Playlist p) async {
+    await Storage.setActiveId(p.id);
+    if (!mounted) return;
+    Navigator.of(context).pushAndRemoveUntil(
+      MaterialPageRoute(builder: (_) => DashboardScreen(playlist: p)),
+      (_) => false,
+    );
   }
 
   @override
@@ -83,8 +89,8 @@ class _HomeScreenState extends State<HomeScreen> {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('ZTIPTV',
-            style: TextStyle(fontWeight: FontWeight.w900, letterSpacing: 2)),
+        title: const Text('Mes playlists',
+            style: TextStyle(fontWeight: FontWeight.bold)),
         centerTitle: true,
       ),
       floatingActionButton: _playlists.isEmpty

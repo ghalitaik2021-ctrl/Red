@@ -25,6 +25,20 @@ class Storage {
         'playlists', jsonEncode(list.map((e) => e.toJson()).toList()));
   }
 
+  static Future<String?> activeId() async {
+    final p = await SharedPreferences.getInstance();
+    return p.getString('active_playlist');
+  }
+
+  static Future<void> setActiveId(String? id) async {
+    final p = await SharedPreferences.getInstance();
+    if (id == null) {
+      await p.remove('active_playlist');
+    } else {
+      await p.setString('active_playlist', id);
+    }
+  }
+
   static Future<Set<String>> favorites(String playlistId) async {
     final p = await SharedPreferences.getInstance();
     return (p.getStringList('fav:$playlistId') ?? const <String>[]).toSet();
