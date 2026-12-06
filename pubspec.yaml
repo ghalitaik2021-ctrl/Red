@@ -1,0 +1,23 @@
+name: red_quran
+description: "تطبيق القرآن الكريم: قراءة واستماع، أوقات الصلاة، القبلة، السبحة والأذكار"
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: '>=3.3.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  http: ^1.2.2
+  just_audio: ^0.9.42
+  shared_preferences: ^2.3.2
+  geolocator: ^13.0.1
+  flutter_compass: ^0.8.1
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+
+flutter:
+  uses-material-design: true
