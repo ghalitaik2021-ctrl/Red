@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 
+import '../cloud.dart';
+import '../main.dart';
 import '../models.dart';
 import '../storage.dart';
+import 'admin_screen.dart';
 import 'dashboard_screen.dart';
 
+/// Shows the device MAC and the playlists the reseller linked to it.
 class PlaylistsScreen extends StatefulWidget {
   const PlaylistsScreen({super.key});
 
@@ -12,67 +16,39 @@ class PlaylistsScreen extends StatefulWidget {
 }
 
 class _PlaylistsScreenState extends State<PlaylistsScreen> {
+  String _mac = '';
   List<Playlist> _playlists = [];
   bool _loading = true;
+  String? _error;
 
   @override
   void initState() {
     super.initState();
-    _load();
+    _refresh();
   }
 
-  Future<void> _load() async {
-    final list = await Storage.playlists();
-    if (mounted) {
-      setState(() {
-        _playlists = list;
-        _loading = false;
-      });
+  Future<void> _refresh() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    final mac = await Cloud.deviceMac();
+    List<Playlist> list;
+    String? error;
+    try {
+      list = await Cloud.devicePlaylists(mac);
+      await Storage.savePlaylists(list);
+    } catch (e) {
+      error = e.toString();
+      list = await Storage.playlists();
     }
-  }
-
-  Future<void> _edit([Playlist? existing]) async {
-    final result = await showDialog<Playlist>(
-      context: context,
-      builder: (_) => _PlaylistDialog(existing: existing),
-    );
-    if (result == null) return;
-    final list = [..._playlists];
-    final i = list.indexWhere((p) => p.id == result.id);
-    if (i >= 0) {
-      if (list[i].url != result.url) await Storage.deleteCache(result.id);
-      list[i] = result;
-    } else {
-      list.add(result);
-    }
-    await Storage.savePlaylists(list);
-    setState(() => _playlists = list);
-    if (i < 0 && list.length == 1) _open(result);
-  }
-
-  Future<void> _delete(Playlist p) async {
-    final ok = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Supprimer la playlist ?'),
-        content: Text(p.name),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx, false),
-              child: const Text('Annuler')),
-          FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
-              child: const Text('Supprimer')),
-        ],
-      ),
-    );
-    if (ok != true) return;
-    final list = _playlists.where((e) => e.id != p.id).toList();
-    await Storage.savePlaylists(list);
-    await Storage.deleteCache(p.id);
-    await Storage.setFavorites(p.id, {});
-    if (await Storage.activeId() == p.id) await Storage.setActiveId(null);
-    setState(() => _playlists = list);
+    if (!mounted) return;
+    setState(() {
+      _mac = mac;
+      _playlists = list;
+      _error = error;
+      _loading = false;
+    });
   }
 
   Future<void> _open(Playlist p) async {
@@ -89,156 +65,92 @@ class _PlaylistsScreenState extends State<PlaylistsScreen> {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Mes playlists',
-            style: TextStyle(fontWeight: FontWeight.bold)),
+        title: const ZtLogo(size: 22),
         centerTitle: true,
+        actions: [
+          IconButton(
+            tooltip: 'Actualiser',
+            onPressed: _loading ? null : _refresh,
+            icon: const Icon(Icons.refresh),
+          ),
+        ],
       ),
-      floatingActionButton: _playlists.isEmpty
-          ? null
-          : FloatingActionButton.extended(
-              onPressed: () => _edit(),
-              icon: const Icon(Icons.add),
-              label: const Text('Ajouter une playlist'),
-            ),
       body: _loading
           ? const Center(child: CircularProgressIndicator())
-          : _playlists.isEmpty
-              ? Center(
+          : ListView(
+              padding: const EdgeInsets.all(20),
+              children: [
+                Card(
                   child: Padding(
-                    padding: const EdgeInsets.all(32),
+                    padding: const EdgeInsets.all(20),
                     child: Column(
-                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(Icons.live_tv, size: 96, color: scheme.primary),
-                        const SizedBox(height: 16),
-                        const Text('Bienvenue sur ZTIPTV',
-                            style: TextStyle(
-                                fontSize: 24, fontWeight: FontWeight.bold)),
+                        const Text('Adresse MAC de cet appareil',
+                            style: TextStyle(color: Colors.white60)),
                         const SizedBox(height: 8),
-                        const Text(
-                          'Ajoutez votre lien M3U pour commencer à regarder.',
-                          textAlign: TextAlign.center,
+                        SelectableText(
+                          _mac,
+                          style: TextStyle(
+                            fontSize: 30,
+                            fontWeight: FontWeight.bold,
+                            letterSpacing: 2,
+                            color: scheme.primary,
+                          ),
                         ),
-                        const SizedBox(height: 24),
-                        FilledButton.icon(
-                          autofocus: true,
-                          onPressed: () => _edit(),
-                          icon: const Icon(Icons.add),
-                          label: const Text('Ajouter une playlist M3U'),
-                        ),
+                        if (_playlists.isEmpty) ...[
+                          const SizedBox(height: 12),
+                          const Text(
+                            'Envoyez cette adresse MAC à votre revendeur pour activer l\'application, puis appuyez sur Actualiser.',
+                            textAlign: TextAlign.center,
+                          ),
+                        ],
                       ],
                     ),
                   ),
-                )
-              : ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 96),
-                  itemCount: _playlists.length,
-                  itemBuilder: (_, i) {
-                    final p = _playlists[i];
-                    return Card(
+                ),
+                if (_error != null)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: Text(_error!,
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(color: Colors.orangeAccent)),
+                  ),
+                const SizedBox(height: 12),
+                if (_playlists.isEmpty)
+                  FilledButton.icon(
+                    autofocus: true,
+                    onPressed: _refresh,
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Actualiser'),
+                  )
+                else ...[
+                  const Padding(
+                    padding: EdgeInsets.only(bottom: 8),
+                    child: Text('Vos playlists',
+                        style: TextStyle(
+                            fontSize: 18, fontWeight: FontWeight.bold)),
+                  ),
+                  for (var i = 0; i < _playlists.length; i++)
+                    Card(
                       child: ListTile(
                         autofocus: i == 0,
-                        leading: CircleAvatar(
-                          backgroundColor: scheme.primaryContainer,
-                          child: const Icon(Icons.playlist_play),
-                        ),
-                        title: Text(p.name,
-                            style:
-                                const TextStyle(fontWeight: FontWeight.bold)),
-                        subtitle: Text(p.url,
-                            maxLines: 1, overflow: TextOverflow.ellipsis),
-                        onTap: () => _open(p),
-                        trailing: PopupMenuButton<String>(
-                          onSelected: (v) =>
-                              v == 'edit' ? _edit(p) : _delete(p),
-                          itemBuilder: (_) => const [
-                            PopupMenuItem(
-                                value: 'edit', child: Text('Modifier')),
-                            PopupMenuItem(
-                                value: 'delete', child: Text('Supprimer')),
-                          ],
-                        ),
+                        leading: const Icon(Icons.playlist_play),
+                        title: Text(_playlists[i].name),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => _open(_playlists[i]),
                       ),
-                    );
-                  },
+                    ),
+                ],
+                const SizedBox(height: 32),
+                TextButton.icon(
+                  onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                          builder: (_) => const AdminLoginScreen())),
+                  icon: const Icon(Icons.admin_panel_settings, size: 18),
+                  label: const Text('Espace revendeur'),
                 ),
-    );
-  }
-}
-
-class _PlaylistDialog extends StatefulWidget {
-  final Playlist? existing;
-  const _PlaylistDialog({this.existing});
-
-  @override
-  State<_PlaylistDialog> createState() => _PlaylistDialogState();
-}
-
-class _PlaylistDialogState extends State<_PlaylistDialog> {
-  late final _name = TextEditingController(text: widget.existing?.name ?? '');
-  late final _url = TextEditingController(text: widget.existing?.url ?? '');
-  String? _error;
-
-  @override
-  void dispose() {
-    _name.dispose();
-    _url.dispose();
-    super.dispose();
-  }
-
-  void _save() {
-    final url = _url.text.trim();
-    if (!url.startsWith('http://') && !url.startsWith('https://')) {
-      setState(() => _error = 'Le lien doit commencer par http:// ou https://');
-      return;
-    }
-    final name = _name.text.trim().isEmpty ? 'Ma playlist' : _name.text.trim();
-    final e = widget.existing;
-    Navigator.pop(
-      context,
-      e == null
-          ? Playlist(
-              id: DateTime.now().millisecondsSinceEpoch.toString(),
-              name: name,
-              url: url)
-          : e.copyWith(name: name, url: url),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: Text(widget.existing == null
-          ? 'Nouvelle playlist'
-          : 'Modifier la playlist'),
-      content: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            TextField(
-              controller: _name,
-              decoration: const InputDecoration(
-                  labelText: 'Nom', hintText: 'Ex : Mon abonnement'),
+              ],
             ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _url,
-              keyboardType: TextInputType.url,
-              decoration: InputDecoration(
-                labelText: 'Lien M3U',
-                hintText: 'http://...',
-                errorText: _error,
-              ),
-            ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Annuler')),
-        FilledButton(onPressed: _save, child: const Text('Enregistrer')),
-      ],
     );
   }
 }

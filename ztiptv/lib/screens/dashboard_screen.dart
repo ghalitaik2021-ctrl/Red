@@ -132,9 +132,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                       icon: const Icon(Icons.refresh),
                     ),
                     IconButton(
-                      tooltip: 'Playlists',
+                      tooltip: 'Mon compte (MAC)',
                       onPressed: _openPlaylists,
-                      icon: const Icon(Icons.playlist_play),
+                      icon: const Icon(Icons.account_circle),
                     ),
                   ],
                 ),

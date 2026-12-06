@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart' show MediaKit;
 
+import 'cloud.dart';
 import 'models.dart';
 import 'screens/dashboard_screen.dart';
 import 'screens/playlists_screen.dart';
@@ -51,12 +52,19 @@ class _StartScreenState extends State<StartScreen> {
   }
 
   Future<void> _go() async {
-    final list = await Storage.playlists();
+    List<Playlist> list;
+    try {
+      list = await Cloud.devicePlaylists(await Cloud.deviceMac());
+      await Storage.savePlaylists(list);
+    } catch (_) {
+      list = await Storage.playlists(); // offline: use the last known list
+    }
     final id = await Storage.activeId();
     Playlist? active;
     for (final p in list) {
       if (p.id == id) active = p;
     }
+    if (active == null && list.isNotEmpty) active = list.first;
     if (!mounted) return;
     final Widget next = active != null
         ? DashboardScreen(playlist: active)
