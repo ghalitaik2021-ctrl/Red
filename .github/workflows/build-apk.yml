@@ -3,6 +3,9 @@ name: Build APK
 on:
   push:
     branches: [main]
+    paths-ignore:
+      - 'ztiptv/**'
+      - '.github/workflows/ztiptv-apk.yml'
   workflow_dispatch:
 
 permissions:

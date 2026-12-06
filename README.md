@@ -18,3 +18,16 @@
 1. دخل لصفحة المشروع ← **Releases** (على اليمين ولا لتحت)
 2. حمّل **quran-app.apk** من آخر نسخة
 3. حلّو فالتليفون ووافق على **تثبيت من مصادر غير معروفة**
+
+---
+
+# ZTIPTV
+
+Lecteur IPTV pour Android (téléphone, box et Android TV), dans le dossier `ztiptv/`. L'application ne contient aucune chaîne : l'utilisateur ajoute son propre lien M3U.
+
+- Plusieurs playlists M3U
+- Catégories, recherche et favoris
+- Lecteur plein écran (live, films, séries), chaîne suivante / précédente
+- Compatible télécommande Android TV
+
+Téléchargement : page **Releases**, fichier **ZTIPTV.apk**.
