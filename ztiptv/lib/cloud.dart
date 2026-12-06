@@ -7,7 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'models.dart';
 
 /// Supabase project used to link devices (MAC) to playlists.
-const supabaseUrl = 'https://acznucrzgvcyqdywltfz.supabase.co';
+const supabaseUrl = 'https://jydjaztpyieaaunzmftk.supabase.co';
 const supabaseKey = 'sb_publishable_pSz_ApDvvtrY5JbuAPFvlA_ZNjaEkf-';
 
 class DeviceRecord {
