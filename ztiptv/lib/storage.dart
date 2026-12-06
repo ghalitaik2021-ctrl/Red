@@ -7,7 +7,15 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import 'models.dart';
 
-const userAgent = 'ZTIPTV/1.0';
+const fallbackUserAgents = [
+  'VLC/3.0.20 LibVLC/3.0.20',
+  'IPTVSmartersPlayer',
+  'okhttp/4.12.0',
+  'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36',
+];
+
+/// User agent sent to the IPTV server; set to the one that worked.
+String userAgent = fallbackUserAgents.first;
 
 class Storage {
   static Future<List<Playlist>> playlists() async {
@@ -72,17 +80,28 @@ class Storage {
     } catch (_) {
       throw AppException('Le lien de la playlist n\'est pas valide.');
     }
-    http.Response res;
-    try {
-      res = await http
-          .get(uri, headers: {'User-Agent': userAgent})
-          .timeout(const Duration(seconds: 90));
-    } catch (_) {
-      throw AppException(
-          'Impossible de télécharger la playlist. Vérifiez le lien et votre connexion Internet.');
+    // Many IPTV servers only answer well-known players, so try several.
+    http.Response? res;
+    int? lastStatus;
+    for (final ua in fallbackUserAgents) {
+      try {
+        final r = await http
+            .get(uri, headers: {'User-Agent': ua, 'Accept': '*/*'})
+            .timeout(const Duration(seconds: 90));
+        if (r.statusCode == 200 && r.bodyBytes.isNotEmpty) {
+          res = r;
+          userAgent = ua;
+          break;
+        }
+        lastStatus = r.statusCode;
+      } catch (_) {
+        // try the next user agent
+      }
     }
-    if (res.statusCode != 200) {
-      throw AppException('Le serveur a répondu avec l\'erreur ${res.statusCode}.');
+    if (res == null) {
+      throw AppException(lastStatus == null
+          ? 'Impossible de contacter le serveur. Vérifiez le lien, votre abonnement et votre connexion Internet.'
+          : 'Le serveur a refusé la playlist (erreur $lastStatus). Vérifiez que votre abonnement est actif.');
     }
     final text = utf8.decode(res.bodyBytes, allowMalformed: true);
     if (!text.contains('#EXTINF') && !text.contains('#EXTM3U')) {
