@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -90,15 +91,10 @@ class _DashboardScreenState extends State<DashboardScreen> {
       'juil.', 'août', 'sept.', 'oct.', 'nov.', 'déc.'
     ];
     return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: RadialGradient(
-            center: Alignment(-0.8, -1),
-            radius: 1.6,
-            colors: [Color(0xFF1A2A4F), kBg],
-          ),
-        ),
-        child: SafeArea(
+      body: Stack(
+        children: [
+          Positioned.fill(child: _Backdrop(posters: _posters())),
+          Positioned.fill(child: SafeArea(
           child: Column(
             children: [
               Padding(
@@ -142,9 +138,25 @@ class _DashboardScreenState extends State<DashboardScreen> {
               Expanded(child: _body()),
             ],
           ),
-        ),
+        )),
+        ],
       ),
     );
+  }
+
+  List<String> _posters() {
+    final d = _data;
+    if (d == null) return const [];
+    final seen = <String>{};
+    final out = <String>[];
+    for (final u in [
+      ...d.movies.map((m) => m.logo),
+      ...d.series.map((s) => s.logo),
+    ]) {
+      if (u != null && seen.add(u)) out.add(u);
+      if (out.length >= 48) break;
+    }
+    return out;
   }
 
   Widget _body() {
@@ -311,5 +323,107 @@ class _Tile extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+
+/// Cinema-style background: a tilted wall of the playlist's own posters,
+/// or film and TV icons when the playlist has no posters.
+class _Backdrop extends StatelessWidget {
+  final List<String> posters;
+  const _Backdrop({required this.posters});
+
+  @override
+  Widget build(BuildContext context) {
+    final wall = posters.length >= 8 ? _posterWall() : _iconWall();
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        const ColoredBox(color: kBg),
+        ClipRect(
+          child: Transform.rotate(
+            angle: -0.12,
+            child: Transform.scale(scale: 1.35, child: wall),
+          ),
+        ),
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xCC0B1220), Color(0xB30B1220), Color(0xF20B1220)],
+            ),
+          ),
+        ),
+        const DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: RadialGradient(
+              center: Alignment(-0.8, -1),
+              radius: 1.4,
+              colors: [Color(0x552A6FDB), Color(0x000B1220)],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _posterWall() {
+    final list = [...posters]..shuffle(math.Random(7));
+    return LayoutBuilder(builder: (context, box) {
+      final cols = math.max(4, (box.maxWidth / 110).ceil());
+      return GridView.builder(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: EdgeInsets.zero,
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: cols,
+          childAspectRatio: 0.66,
+          crossAxisSpacing: 8,
+          mainAxisSpacing: 8,
+        ),
+        itemCount: 120,
+        itemBuilder: (_, i) => ClipRRect(
+          borderRadius: BorderRadius.circular(8),
+          child: Image.network(
+            list[i % list.length],
+            fit: BoxFit.cover,
+            cacheWidth: 200,
+            errorBuilder: (_, __, ___) => Container(color: kPanel),
+          ),
+        ),
+      );
+    });
+  }
+
+  Widget _iconWall() {
+    const icons = [
+      Icons.movie,
+      Icons.live_tv,
+      Icons.sports_soccer,
+      Icons.theaters,
+      Icons.local_movies,
+      Icons.tv,
+      Icons.videocam,
+      Icons.music_note,
+    ];
+    return LayoutBuilder(builder: (context, box) {
+      final cols = math.max(5, (box.maxWidth / 90).ceil());
+      return GridView.builder(
+        physics: const NeverScrollableScrollPhysics(),
+        padding: EdgeInsets.zero,
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: cols),
+        itemCount: 200,
+        itemBuilder: (_, i) => Icon(
+          icons[(i * 7 + i ~/ cols) % icons.length],
+          size: 44,
+          color: [
+            const Color(0x3300B4D8),
+            const Color(0x337B2FF7),
+            const Color(0x33FF6B6B),
+          ][i % 3],
+        ),
+      );
+    });
   }
 }
