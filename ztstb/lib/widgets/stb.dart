@@ -114,6 +114,7 @@ class StbTopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final narrow = MediaQuery.of(context).size.width < 600;
     return Container(
       height: 64,
       padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -131,13 +132,14 @@ class StbTopBar extends StatelessWidget {
                 onPressed: () => Navigator.maybePop(context),
               ),
             ),
-          const StbLogo(size: 22),
+          if (!narrow || title == null) StbLogo(size: narrow ? 20 : 22),
           if (title != null) ...[
-            Container(
-                width: 1,
-                height: 26,
-                color: kLine,
-                margin: const EdgeInsets.symmetric(horizontal: 14)),
+            if (!narrow)
+              Container(
+                  width: 1,
+                  height: 26,
+                  color: kLine,
+                  margin: const EdgeInsets.symmetric(horizontal: 14)),
             Flexible(
               child: Text(title!,
                   maxLines: 1,
@@ -151,7 +153,7 @@ class StbTopBar extends StatelessWidget {
           const Spacer(),
           ...actions,
           const SizedBox(width: 12),
-          const StbClock(),
+          StbClock(showDate: !narrow),
         ],
       ),
     );

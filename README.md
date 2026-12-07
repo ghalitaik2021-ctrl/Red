@@ -39,7 +39,7 @@ Téléchargement : page **Releases**, fichier **ZTIPTV.apk**.
 Lecteur IPTV style « boîtier » (portail MAG / Stalker) pour Android, dans le dossier `ztstb/`. Fonctionne avec l'adresse MAC + le lien du portail.
 
 - L'application affiche une adresse MAC (00:1A:79:…) à activer sur le portail
-- Lien du portail ajouté dans l'appli, ou à distance sur le site avec la MAC + Device Key
+- Lien du portail ajouté directement dans l'appli (pas de Device Key)
 - TV en direct : catégories, liste des chaînes, aperçu vidéo, programme (EPG), favoris, recherche
 - Films et séries (saisons / épisodes), choix de la langue audio et des sous-titres
 - Compatible télécommande Android TV

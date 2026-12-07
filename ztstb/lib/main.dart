@@ -70,9 +70,8 @@ class _SplashScreenState extends State<SplashScreen> {
 
   Future<void> _start() async {
     await Device.mac();
-    await Device.key();
     setState(() => _status = 'Recherche du portail...');
-    final portals = await Device.allPortals();
+    final portals = await Device.localPortals();
     if (portals.isNotEmpty) {
       final active = await Device.activeUrl();
       final p = portals.firstWhere((e) => e.url == active,

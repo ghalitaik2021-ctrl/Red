@@ -13,9 +13,7 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   String _mac = '';
-  String _key = '';
   List<Portal> _portals = [];
-  bool _busy = false;
   String? _connecting;
 
   @override
@@ -26,27 +24,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> _init() async {
     final mac = await Device.mac();
-    final key = await Device.key();
-    final portals = await Device.allPortals(refresh: false);
+    final portals = await Device.localPortals();
     if (!mounted) return;
     setState(() {
       _mac = mac;
-      _key = key;
       _portals = portals;
     });
-  }
-
-  Future<void> _refresh() async {
-    setState(() => _busy = true);
-    final portals = await Device.allPortals();
-    if (!mounted) return;
-    setState(() {
-      _portals = portals;
-      _busy = false;
-    });
-    _toast(portals.isEmpty
-        ? 'Aucun portail trouvé pour cette MAC.'
-        : '${portals.length} portail(s) trouvé(s).');
   }
 
   Future<void> _connect(Portal p) async {
@@ -160,7 +143,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
         runSpacing: 14,
         children: [
           _big('Adresse MAC', _mac),
-          _big('Device Key', _key),
           if (Session.account != null) _big('Expiration', Session.account!),
         ],
       ),
@@ -199,18 +181,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         fontSize: 18,
                         fontWeight: FontWeight.w700)),
               ),
-              TextButton.icon(
-                onPressed: _busy ? null : _refresh,
-                icon: _busy
-                    ? const SizedBox(
-                        width: 16,
-                        height: 16,
-                        child: CircularProgressIndicator(
-                            strokeWidth: 2, color: kAccent))
-                    : const Icon(Icons.cloud_sync_outlined),
-                label: const Text('Actualiser'),
-              ),
-              const SizedBox(width: 6),
               FilledButton.icon(
                 autofocus: _portals.isEmpty,
                 style: FilledButton.styleFrom(
@@ -226,15 +196,13 @@ class _SettingsScreenState extends State<SettingsScreen> {
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 12),
               child: Text(
-                  'Aucun portail. Ajoutez le lien ici, ou depuis le site avec votre MAC et votre Device Key.',
+                  'Aucun portail. Appuyez sur « Ajouter » et entrez le lien du portail.',
                   style: TextStyle(color: kMuted)),
             ),
           for (final p in _portals)
             StbRow(
-              leadingWidget: Icon(
-                  p.remote ? Icons.cloud_outlined : Icons.link,
-                  color: kMuted,
-                  size: 20),
+              leadingWidget:
+                  const Icon(Icons.link, color: kMuted, size: 20),
               text: '${p.name}   —   ${p.url}',
               selected: p.url == active,
               trailing: _connecting == p.url
@@ -254,7 +222,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           size: 20)
                       : null,
               onTap: () => _connect(p),
-              onLongPress: p.remote ? null : () => _confirmDelete(p),
+              onLongPress: () => _confirmDelete(p),
             ),
           if (Session.error != null && Session.portal != null) ...[
             const SizedBox(height: 8),
@@ -300,11 +268,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   color: kAccent, fontSize: 16, fontWeight: FontWeight.w700)),
           SizedBox(height: 8),
           Text(
-            '1. Donnez l\'adresse MAC ci-dessus à votre fournisseur pour qu\'il l\'active sur son portail.\n'
-            '2. Ajoutez le lien du portail avec le bouton « Ajouter », ou à distance sur le site '
-            '$websiteLabel avec la MAC et la Device Key.\n'
-            '3. Appuyez sur « Actualiser » puis choisissez le portail.\n'
-            'Appui long sur un portail ajouté ici pour le supprimer.',
+            '1. Ajoutez l\'adresse MAC ci-dessus sur votre serveur (portail).\n'
+            '2. Appuyez sur « Ajouter » et entrez le lien du portail.\n'
+            '3. Appuyez sur un portail pour vous connecter.\n'
+            'Appui long sur un portail pour le supprimer.',
             style: TextStyle(color: kText, height: 1.5),
           ),
         ],

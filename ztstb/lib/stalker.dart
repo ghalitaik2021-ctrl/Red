@@ -126,7 +126,11 @@ class Stalker {
     final origin =
         '${uri.scheme}://${uri.host}${uri.hasPort ? ':${uri.port}' : ''}';
     var path = uri.path;
-    if (path.endsWith('.php')) return [u];
+    if (path.endsWith('.php')) {
+      return {u.split('?').first, '$origin/portal.php', '$origin/server/load.php'}
+          .toList();
+    }
+    path = path.replaceAll(RegExp(r'/index\.html?$'), '');
     path = path.replaceAll(RegExp(r'/+$'), '');
     if (path.endsWith('/c')) path = path.substring(0, path.length - 2);
     final out = <String>[
@@ -135,7 +139,10 @@ class Stalker {
       if (!path.contains('stalker_portal'))
         '$origin$path/stalker_portal/server/load.php',
       '$origin/portal.php',
+      '$origin/server/load.php',
       '$origin/stalker_portal/server/load.php',
+      '$origin/c/portal.php',
+      '$origin/c/server/load.php',
     ];
     return out.toSet().toList();
   }
@@ -195,7 +202,8 @@ class Stalker {
   /// Handshake + profile. Throws [StbException] with a readable message.
   Future<void> connect() async {
     final list = _api != null ? [_api!] : candidates(portal);
-    var lastError = 'Portail introuvable. Vérifiez le lien.';
+    var macRefused = false;
+    final errors = <String>[];
     for (final api in list) {
       _token = null;
       _referer = null;
@@ -207,7 +215,10 @@ class Stalker {
           'prehash': '0',
         });
         final tok = js is Map ? _s(js['token']) : '';
-        if (tok.isEmpty) continue;
+        if (tok.isEmpty) {
+          errors.add('pas de jeton');
+          continue;
+        }
         _token = tok;
         _api = api;
         _referer = _refererFor(api);
@@ -216,18 +227,32 @@ class Stalker {
         return;
       } on _AuthFailed {
         _token = null;
-        lastError = 'Cette adresse MAC n\'est pas activée sur ce portail.';
+        macRefused = true;
       } on StbException catch (e) {
         _token = null;
-        lastError = e.message;
+        if (e.message.contains('bloqué')) rethrow;
+        errors.add(e.message);
       }
     }
-    throw StbException(lastError);
+    _api = null;
+    if (macRefused) {
+      throw StbException(
+          'Cette adresse MAC ($mac) n\'est pas activée sur ce portail.');
+    }
+    if (errors.isNotEmpty && errors.every((e) => e.contains('404'))) {
+      throw StbException(
+          'Portail introuvable (404). Vérifiez le lien : ${normalize(portal)}');
+    }
+    throw StbException(errors.isEmpty
+        ? 'Portail introuvable. Vérifiez le lien.'
+        : errors.last);
   }
 
   Future<void> _profile() async {
     final ts = (DateTime.now().millisecondsSinceEpoch ~/ 1000).toString();
-    final js = await _raw(_api!, {
+    dynamic js;
+    try {
+      js = await _raw(_api!, {
       'type': 'stb',
       'action': 'get_profile',
       'hd': '1',
@@ -249,6 +274,9 @@ class Stalker {
       'api_signature': '262',
       'prehash': '',
     });
+    } on StbException {
+      return; // some portals don't answer get_profile; the token still works
+    }
     if (js is Map) {
       if (_s(js['blocked']) == '1') {
         throw StbException('Ce compte est bloqué par le fournisseur.');
