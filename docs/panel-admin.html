@@ -1,0 +1,320 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Admin – Panel ZT</title>
+<link rel="icon" href="icon.png">
+<style>
+  :root {
+    --bg: #0b1220; --panel: #131c2e; --line: #24314d; --text: #e8eefc;
+    --muted: #93a1c0; --cyan: #00b4d8; --violet: #7b2ff7; --red: #ff5c7a; --green: #2ee59d;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: var(--text); background: var(--bg);
+    background-image:
+      radial-gradient(900px 500px at 10% -10%, rgba(0,180,216,.25), transparent 60%),
+      radial-gradient(800px 500px at 110% 10%, rgba(123,47,247,.28), transparent 60%),
+      radial-gradient(700px 400px at 50% 120%, rgba(255,92,122,.18), transparent 60%);
+  }
+  header { display: flex; align-items: center; gap: 14px; padding: 22px 24px; max-width: 980px; margin: 0 auto; }
+  header img { width: 52px; height: 52px; border-radius: 14px; }
+  .logo { font-size: 30px; font-weight: 900; letter-spacing: 4px;
+    background: linear-gradient(90deg, var(--cyan), var(--violet)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  main { max-width: 980px; margin: 0 auto; padding: 0 20px 60px; }
+  .hero { text-align: center; margin: 18px 0 28px; }
+  .hero h1 { font-size: clamp(26px, 5vw, 40px); margin: 0 0 8px; }
+  .hero p { color: var(--muted); margin: 0; font-size: 17px; }
+  .card { background: rgba(19,28,46,.9); border: 1px solid var(--line); border-radius: 20px; padding: 26px; max-width: 520px; margin: 0 auto 22px; box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+  .card h2 { margin: 0 0 18px; font-size: 20px; }
+  label { display: block; font-size: 14px; color: var(--muted); margin: 14px 0 6px; }
+  input { width: 100%; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--line); background: #0d1526; color: var(--text); font-size: 17px; outline: none; }
+  input:focus { border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(0,180,216,.2); }
+  input.mono { font-family: ui-monospace, Menlo, Consolas, monospace; letter-spacing: 1.5px; text-transform: uppercase; }
+  button { cursor: pointer; border: 0; border-radius: 12px; padding: 14px 18px; font-size: 16px; font-weight: 700; color: white; }
+  .primary { width: 100%; margin-top: 20px; background: linear-gradient(90deg, var(--cyan), var(--violet)); }
+  .primary:disabled { opacity: .6; cursor: wait; }
+  .ghost { background: transparent; color: var(--muted); border: 1px solid var(--line); padding: 10px 14px; font-size: 14px; }
+  .danger { background: rgba(255,92,122,.15); color: var(--red); padding: 10px 14px; font-size: 14px; }
+  .msg { margin-top: 14px; padding: 12px 14px; border-radius: 12px; font-size: 15px; display: none; }
+  .msg.err { display: block; background: rgba(255,92,122,.12); color: var(--red); }
+  .msg.ok { display: block; background: rgba(46,229,157,.12); color: var(--green); }
+  .device { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px; }
+  .device .mac { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 18px; font-weight: 700; color: var(--cyan); }
+  .pl { display: flex; align-items: center; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; margin-top: 10px; background: #0d1526; }
+  .pl .info { flex: 1; min-width: 0; }
+  .pl .name { font-weight: 700; }
+  .pl .url { color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .empty { color: var(--muted); text-align: center; padding: 18px 0 6px; }
+  .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin: 34px 0 0; }
+  .step { background: rgba(19,28,46,.7); border: 1px solid var(--line); border-radius: 16px; padding: 18px; }
+  .step b { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; margin-bottom: 8px;
+    background: linear-gradient(135deg, var(--cyan), var(--violet)); }
+  .step p { margin: 0; color: var(--muted); }
+  footer { text-align: center; color: var(--muted); font-size: 13px; padding: 20px; }
+  .hidden { display: none !important; }
+  .row-btns { display: flex; gap: 8px; }
+  .edit { background: rgba(0,180,216,.15); color: var(--cyan); padding: 10px 14px; font-size: 14px; }
+
+  .credits { font-size: 40px; font-weight: 900; color: var(--green); }
+  select { width: 100%; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--line); background: #0d1526; color: var(--text); font-size: 17px; }
+  .choice { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 6px; }
+  .choice label { margin: 0; display: block; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: #0d1526; cursor: pointer; text-align: center; color: var(--text); font-weight: 700; }
+  .choice input { display: none; }
+  .choice input:checked + span { color: var(--cyan); }
+  .choice label:has(input:checked) { border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(0,180,216,.2); }
+  .choice small { display: block; color: var(--muted); font-weight: 400; margin-top: 4px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  th, td { text-align: left; padding: 9px 6px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; }
+  td.mono { font-family: ui-monospace, Menlo, Consolas, monospace; }
+  .plus { color: var(--green); font-weight: 700; } .minus { color: var(--red); font-weight: 700; }
+  .badge { display: inline-block; padding: 3px 9px; border-radius: 99px; font-size: 12px; font-weight: 700; }
+  .b-ok { background: rgba(46,229,157,.15); color: var(--green); }
+  .b-trial { background: rgba(0,180,216,.15); color: var(--cyan); }
+  .b-exp { background: rgba(255,92,122,.15); color: var(--red); }
+  .wide { max-width: 760px; }
+  .inline { display: flex; gap: 8px; } .inline input { flex: 1; }
+  .inline button { white-space: nowrap; }
+</style>
+</head>
+<body>
+<header>
+  <img src="icon.png" alt="">
+  <div class="logo">ADMIN</div>
+</header>
+<main>
+  <div class="card" id="setupCard" style="display:none">
+    <h2>Première utilisation : choisir le mot de passe admin</h2>
+    <form id="setupForm">
+      <label for="newAdmin">Nouveau mot de passe (6 caractères minimum)</label>
+      <input id="newAdmin" type="password" autocomplete="new-password" required>
+      <button class="primary" type="submit">Enregistrer</button>
+      <div class="msg" id="setupMsg"></div>
+    </form>
+  </div>
+
+  <div class="card" id="loginCard">
+    <h2>Connexion admin</h2>
+    <form id="loginForm">
+      <label for="adminPass">Mot de passe admin</label>
+      <input id="adminPass" type="password" autocomplete="current-password" required>
+      <button class="primary" id="loginBtn" type="submit">Connexion</button>
+      <div class="msg" id="loginMsg"></div>
+    </form>
+  </div>
+
+  <div class="hidden" id="app">
+    <div class="card wide">
+      <div class="device">
+        <div>
+          <div style="color:var(--muted);font-size:13px">Appareils : <b id="stDev"></b> · Actifs : <b id="stAct"></b> · Essai : <b id="stTrial"></b> jours</div>
+        </div>
+        <button class="ghost" id="logout" type="button">Déconnexion</button>
+      </div>
+      <h2 style="margin-top:14px">Revendeurs</h2>
+      <div id="resList" style="overflow-x:auto"></div>
+      <div class="msg" id="resMsg"></div>
+    </div>
+
+    <div class="card">
+      <h2>Ajouter des crédits</h2>
+      <form id="credForm">
+        <label for="credUser">Revendeur</label>
+        <select id="credUser"></select>
+        <label for="credAmount">Nombre de crédits (négatif pour retirer)</label>
+        <input id="credAmount" type="number" value="10" required>
+        <button class="primary" type="submit">Ajouter</button>
+        <div class="msg" id="credMsg"></div>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>Nouveau revendeur / changer mot de passe</h2>
+      <form id="newForm">
+        <label for="nUser">Identifiant</label>
+        <input id="nUser" autocomplete="off" required>
+        <label for="nPass">Mot de passe</label>
+        <input id="nPass" autocomplete="off" placeholder="laisser vide pour ne pas changer">
+        <label for="nNote">Note (téléphone, ville…)</label>
+        <input id="nNote" autocomplete="off">
+        <button class="primary" type="submit">Enregistrer</button>
+        <div class="msg" id="newMsg"></div>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>Activer une MAC (gratuit)</h2>
+      <form id="actForm">
+        <label for="appSel">Application</label>
+        <select id="appSel">
+          <option value="smartztr">Smart ZTR</option>
+          <option value="ztiptv">ZTIPTV</option>
+        </select>
+        <label for="mac">Adresse MAC</label>
+        <div class="inline">
+          <input id="mac" class="mono" placeholder="00:1A:79:XX:XX:XX" autocomplete="off" required>
+          <button class="ghost" id="checkBtn" type="button">Vérifier</button>
+        </div>
+        <div id="checkRes" style="margin-top:8px"></div>
+        <label>Durée</label>
+        <div class="choice">
+          <label><input type="radio" name="dur" value="1" checked><span>1 an</span></label>
+          <label><input type="radio" name="dur" value="2"><span>À vie</span></label>
+        </div>
+        <button class="primary" type="submit">Activer</button>
+        <div class="msg" id="actMsg"></div>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>Durée de l'essai gratuit</h2>
+      <form id="trialForm">
+        <label for="trialDays">Jours</label>
+        <input id="trialDays" type="number" min="0" value="7" required>
+        <button class="primary" type="submit">Enregistrer</button>
+        <div class="msg" id="trialMsg"></div>
+      </form>
+    </div>
+  </div>
+</main>
+<script>
+const SUPABASE_URL = 'https://jydjaztpyieaaunzmftk.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_pSz_ApDvvtrY5JbuAPFvlA_ZNjaEkf-';
+const $ = (id) => document.getElementById(id);
+const APPS = { smartztr: 'Smart ZTR', ztiptv: 'ZTIPTV' };
+function show(el, text, kind) { el.textContent = text; el.className = 'msg ' + (kind || 'err'); }
+function hide(el) { el.className = 'msg'; }
+async function rpc(fn, body) {
+  let res;
+  try {
+    res = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
+      method: 'POST',
+      headers: { 'apikey': SUPABASE_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body || {}),
+    });
+  } catch (e) { throw new Error('Pas de connexion Internet.'); }
+  const text = await res.text();
+  if (!res.ok) {
+    let msg = 'Erreur serveur (' + res.status + ')';
+    try { msg = JSON.parse(text).message || msg; } catch (_) {}
+    if (res.status === 404) msg = 'Le panel n\'est pas encore installé sur le serveur.';
+    throw new Error(msg);
+  }
+  return text ? JSON.parse(text) : null;
+}
+function normMac(v) {
+  const hex = (v || '').replace(/[^0-9a-fA-F]/g, '').toUpperCase();
+  return hex.length === 12 ? hex.match(/../g).join(':') : null;
+}
+function fmtDate(s) {
+  if (!s) return '';
+  const d = new Date(s);
+  return d.toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
+}
+function statusHtml(s) {
+  if (!s || s.status === 'unknown') return '<span class="badge b-exp">Jamais connectée</span>';
+  if (s.status === 'active') return s.lifetime
+    ? '<span class="badge b-ok">Active à vie</span>'
+    : `<span class="badge b-ok">Active jusqu'au ${fmtDate(s.expires_at)}</span>`;
+  if (s.status === 'trial') return `<span class="badge b-trial">Essai jusqu'au ${fmtDate(s.trial_ends)}</span>`;
+  return '<span class="badge b-exp">Expirée</span>';
+}
+function store(k, v) { try { v == null ? sessionStorage.removeItem(k) : sessionStorage.setItem(k, JSON.stringify(v)); } catch (_) {} }
+function load(k) { try { return JSON.parse(sessionStorage.getItem(k)); } catch (_) { return null; } }
+function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+let pass = load('admin');
+
+async function enter() {
+  const o = await rpc('admin_overview', { p_pass: pass });
+  $('loginCard').classList.add('hidden');
+  $('setupCard').style.display = 'none';
+  $('app').classList.remove('hidden');
+  $('stDev').textContent = o.stats.devices;
+  $('stAct').textContent = o.stats.active;
+  $('stTrial').textContent = o.trial_days;
+  $('trialDays').value = o.trial_days;
+  const rs = o.resellers;
+  $('credUser').innerHTML = rs.map(r => `<option value="${esc(r.username)}">${esc(r.username)} (${r.credits})</option>`).join('');
+  if (!rs.length) { $('resList').innerHTML = '<div class="empty">Aucun revendeur</div>'; return; }
+  $('resList').innerHTML = '<table><tr><th>Revendeur</th><th>Crédits</th><th>Activations</th><th>Note</th><th></th></tr>' +
+    rs.map(r => `<tr><td><b>${esc(r.username)}</b></td><td class="plus">${r.credits}</td><td>${r.activations}</td>` +
+      `<td>${esc(r.note)}</td><td><button class="${r.active ? 'danger' : 'edit'}" data-u="${esc(r.username)}" data-a="${r.active ? 0 : 1}">` +
+      `${r.active ? 'Bloquer' : 'Débloquer'}</button></td></tr>`).join('') + '</table>';
+  document.querySelectorAll('#resList button').forEach(b => b.addEventListener('click', async () => {
+    try { await rpc('admin_set_active', { p_pass: pass, p_user: b.dataset.u, p_active: b.dataset.a === '1' }); enter(); }
+    catch (e) { show($('resMsg'), e.message); }
+  }));
+}
+
+function form(id, msgId, fn) {
+  $(id).addEventListener('submit', async (e) => {
+    e.preventDefault();
+    hide($(msgId));
+    const btn = $(id).querySelector('button[type=submit]');
+    btn.disabled = true;
+    try { show($(msgId), await fn(), 'ok'); }
+    catch (err) { show($(msgId), err.message); }
+    btn.disabled = false;
+  });
+}
+
+form('setupForm', 'setupMsg', async () => {
+  await rpc('admin_setup', { p_pass: $('newAdmin').value });
+  pass = $('newAdmin').value; store('admin', pass); await enter();
+  return 'Mot de passe enregistré';
+});
+form('loginForm', 'loginMsg', async () => {
+  pass = $('adminPass').value;
+  await enter(); store('admin', pass);
+  return 'OK';
+});
+form('credForm', 'credMsg', async () => {
+  const n = parseInt($('credAmount').value, 10);
+  const total = await rpc('admin_add_credits', { p_pass: pass, p_user: $('credUser').value, p_amount: n });
+  await enter();
+  return `Fait. Nouveau solde : ${total} crédits`;
+});
+form('newForm', 'newMsg', async () => {
+  await rpc('admin_save_reseller', { p_pass: pass, p_user: $('nUser').value, p_new_pass: $('nPass').value, p_note: $('nNote').value });
+  await enter();
+  return 'Revendeur enregistré. Lien : ' + location.href.replace(/[^/]*$/, '') + 'revendeur.html';
+});
+form('actForm', 'actMsg', async () => {
+  const mac = normMac($('mac').value);
+  if (!mac) throw new Error('Adresse MAC invalide');
+  $('mac').value = mac;
+  const s = await rpc('admin_activate', { p_pass: pass, p_app: $('appSel').value, p_mac: mac,
+    p_credits: parseInt(document.querySelector('input[name=dur]:checked').value, 10) });
+  $('checkRes').innerHTML = statusHtml(s);
+  await enter();
+  return 'Appareil activé ✔';
+});
+form('trialForm', 'trialMsg', async () => {
+  await rpc('admin_set_trial', { p_pass: pass, p_days: parseInt($('trialDays').value, 10) });
+  await enter();
+  return 'Enregistré';
+});
+$('checkBtn').addEventListener('click', async () => {
+  const mac = normMac($('mac').value);
+  if (!mac) { $('checkRes').innerHTML = '<span class="badge b-exp">MAC invalide</span>'; return; }
+  $('mac').value = mac;
+  try { $('checkRes').innerHTML = statusHtml(await rpc('admin_check', { p_pass: pass, p_app: $('appSel').value, p_mac: mac })); }
+  catch (e) { $('checkRes').textContent = e.message; }
+});
+$('logout').addEventListener('click', () => { store('admin', null); location.reload(); });
+
+(async function init() {
+  try {
+    const ready = await rpc('admin_is_setup');
+    if (!ready) { $('setupCard').style.display = ''; $('loginCard').classList.add('hidden'); return; }
+  } catch (e) { show($('loginMsg'), e.message); return; }
+  if (pass) enter().catch(() => { pass = null; store('admin', null); });
+})();
+</script>
+</body>
+</html>

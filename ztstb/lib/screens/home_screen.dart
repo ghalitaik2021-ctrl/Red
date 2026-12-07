@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../device.dart';
 import '../stalker.dart';
+import '../subscription.dart';
 import '../widgets/stb.dart';
 import 'live_screen.dart';
 import 'settings_screen.dart';
@@ -407,6 +408,14 @@ class _HomeScreenState extends State<HomeScreen> {
           if (Session.account != null)
             Text('Expire : ${Session.account}   ',
                 style: const TextStyle(color: kMuted, fontSize: 12)),
+          if (Subscription.current != null)
+            Text('${Subscription.current!.label}   ',
+                style: TextStyle(
+                    color: Subscription.current!.status == 'trial'
+                        ? kAccent
+                        : const Color(0xFF3DDC84),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700)),
           Text('MAC $_mac',
               style: const TextStyle(
                   color: kAccent, fontSize: 12, fontWeight: FontWeight.w700)),

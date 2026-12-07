@@ -7,6 +7,7 @@ import 'screens/dashboard_screen.dart';
 import 'screens/playlists_screen.dart';
 import 'storage.dart';
 import 'widgets/common.dart';
+import 'subscription.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
@@ -52,6 +53,22 @@ class _StartScreenState extends State<StartScreen> {
   }
 
   Future<void> _go() async {
+    final mac = await Cloud.deviceMac();
+    final sub = await Subscription.check('ztiptv', mac);
+    if (sub != null && sub.blocked) {
+      if (!mounted) return;
+      Navigator.of(context).pushReplacement(MaterialPageRoute(
+        builder: (_) => ExpiredScreen(
+          app: 'ztiptv',
+          appName: 'ZTIPTV',
+          mac: mac,
+          accent: const Color(0xFF00B4D8),
+          background: const Color(0xFF0B1220),
+          next: () => const StartScreen(),
+        ),
+      ));
+      return;
+    }
     List<Playlist> list;
     try {
       list = await Cloud.devicePlaylists();

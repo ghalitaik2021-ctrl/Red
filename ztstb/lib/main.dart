@@ -3,6 +3,7 @@ import 'package:media_kit/media_kit.dart' show MediaKit;
 
 import 'device.dart';
 import 'screens/home_screen.dart';
+import 'subscription.dart';
 import 'widgets/stb.dart';
 
 void main() {
@@ -69,8 +70,23 @@ class _SplashScreenState extends State<SplashScreen> {
   }
 
   Future<void> _start() async {
-    await Device.mac();
+    final mac = await Device.mac();
     await Device.key();
+    final sub = await Subscription.check('smartztr', mac);
+    if (sub != null && sub.blocked) {
+      if (!mounted) return;
+      Navigator.of(context).pushReplacement(MaterialPageRoute(
+        builder: (_) => ExpiredScreen(
+          app: 'smartztr',
+          appName: 'Smart ZTR',
+          mac: mac,
+          accent: kAccent,
+          background: kBgTop,
+          next: () => const SplashScreen(),
+        ),
+      ));
+      return;
+    }
     setState(() => _status = 'Recherche du portail...');
     final portals = await Device.allPortals();
     if (portals.isNotEmpty) {
