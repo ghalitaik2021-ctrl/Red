@@ -241,7 +241,7 @@ class Stalker {
     }
     if (errors.isNotEmpty && errors.every((e) => e.contains('404'))) {
       throw StbException(
-          'Portail introuvable (404). Vérifiez le lien : ${normalize(portal)}');
+          'Le portail refuse la connexion (404).\nVérifiez que la MAC $mac est bien ajoutée sur le serveur, et le lien : ${normalize(portal)}');
     }
     throw StbException(errors.isEmpty
         ? 'Portail introuvable. Vérifiez le lien.'
