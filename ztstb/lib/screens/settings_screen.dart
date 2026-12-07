@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 import '../device.dart';
 import '../stalker.dart';
@@ -13,6 +14,8 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   String _mac = '';
+  String _link = '';
+  bool _busy = false;
   List<Portal> _portals = [];
   String? _connecting;
 
@@ -24,12 +27,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   Future<void> _init() async {
     final mac = await Device.mac();
-    final portals = await Device.localPortals();
+    final link = await Device.editLink();
+    final portals = await Device.allPortals(refresh: false);
     if (!mounted) return;
     setState(() {
       _mac = mac;
+      _link = link;
       _portals = portals;
     });
+  }
+
+  Future<void> _refresh() async {
+    setState(() => _busy = true);
+    final portals = await Device.allPortals();
+    if (!mounted) return;
+    setState(() {
+      _portals = portals;
+      _busy = false;
+    });
+    _toast(portals.isEmpty
+        ? 'Aucun portail pour cette MAC.'
+        : '${portals.length} portail(s).');
   }
 
   Future<void> _connect(Portal p) async {
@@ -136,15 +154,51 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Widget _deviceCard() {
+    final info = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _big('MAC virtuelle', _mac),
+        if (Session.account != null) ...[
+          const SizedBox(height: 14),
+          _big('Expiration', Session.account!),
+        ],
+      ],
+    );
+    final qr = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        const Text('Scannez pour modifier les portails',
+            style: TextStyle(color: kMuted, fontSize: 13)),
+        const SizedBox(height: 10),
+        if (_link.isNotEmpty)
+          Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+                color: Colors.white, borderRadius: BorderRadius.circular(8)),
+            child: QrImageView(data: _link, size: 170, padding: EdgeInsets.zero),
+          ),
+        const SizedBox(height: 8),
+        SizedBox(
+          width: 260,
+          child: SelectableText(_link,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: kText, fontSize: 11)),
+        ),
+      ],
+    );
     return StbPanel(
       padding: const EdgeInsets.all(18),
-      child: Wrap(
-        spacing: 40,
-        runSpacing: 14,
-        children: [
-          _big('Adresse MAC', _mac),
-          if (Session.account != null) _big('Expiration', Session.account!),
-        ],
+      child: LayoutBuilder(
+        builder: (context, c) => c.maxWidth > 560
+            ? Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
+                children: [Expanded(child: info), qr],
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [info, const SizedBox(height: 18), Center(child: qr)],
+              ),
       ),
     );
   }
@@ -181,6 +235,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
                         fontSize: 18,
                         fontWeight: FontWeight.w700)),
               ),
+              IconButton(
+                tooltip: 'Actualiser',
+                color: kAccent,
+                onPressed: _busy ? null : _refresh,
+                icon: _busy
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: kAccent))
+                    : const Icon(Icons.refresh),
+              ),
+              const SizedBox(width: 4),
               FilledButton.icon(
                 autofocus: _portals.isEmpty,
                 style: FilledButton.styleFrom(
@@ -196,13 +263,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 12),
               child: Text(
-                  'Aucun portail. Appuyez sur « Ajouter » et entrez le lien du portail.',
+                  'Aucun portail. Ajoutez le lien ici, ou scannez le QR code pour l\'ajouter depuis votre téléphone.',
                   style: TextStyle(color: kMuted)),
             ),
           for (final p in _portals)
             StbRow(
-              leadingWidget:
-                  const Icon(Icons.link, color: kMuted, size: 20),
+              leadingWidget: Icon(
+                  p.remote ? Icons.cloud_outlined : Icons.link,
+                  color: kMuted,
+                  size: 20),
               text: '${p.name}   —   ${p.url}',
               selected: p.url == active,
               trailing: _connecting == p.url
@@ -222,7 +291,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                           size: 20)
                       : null,
               onTap: () => _connect(p),
-              onLongPress: () => _confirmDelete(p),
+              onLongPress: p.remote ? null : () => _confirmDelete(p),
             ),
           if (Session.error != null && Session.portal != null) ...[
             const SizedBox(height: 8),
@@ -269,9 +338,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
           SizedBox(height: 8),
           Text(
             '1. Ajoutez l\'adresse MAC ci-dessus sur votre serveur (portail).\n'
-            '2. Appuyez sur « Ajouter » et entrez le lien du portail.\n'
-            '3. Appuyez sur un portail pour vous connecter.\n'
-            'Appui long sur un portail pour le supprimer.',
+            '2. Ajoutez le lien du portail : bouton « Ajouter », ou scannez le QR code.\n'
+            '3. Après le QR code, appuyez sur ⟳ puis choisissez le portail.\n'
+            'Appui long sur un portail ajouté ici pour le supprimer.',
             style: TextStyle(color: kText, height: 1.5),
           ),
         ],

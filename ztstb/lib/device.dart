@@ -1,14 +1,23 @@
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'stalker.dart';
 
+/// Same backend and website as ZTIPTV: the QR code / link opens the website
+/// already filled with this device's MAC + hidden key, to edit portals remotely.
+const supabaseUrl = 'https://jydjaztpyieaaunzmftk.supabase.co';
+const supabaseKey = 'sb_publishable_pSz_ApDvvtrY5JbuAPFvlA_ZNjaEkf-';
+const websiteUrl = 'https://ghalitaik2021-ctrl.github.io/Red/';
+
 class Portal {
   final String name;
   final String url;
-  const Portal({required this.name, required this.url});
+  final bool remote; // added from the website
+
+  const Portal({required this.name, required this.url, this.remote = false});
 
   Map<String, dynamic> toJson() => {'name': name, 'url': url};
 }
@@ -33,13 +42,30 @@ class Device {
     return mac;
   }
 
+  static Future<String> key() async {
+    final p = await _prefs;
+    var key = p.getString('stb_key');
+    if (key == null) {
+      key = (100000 + Random.secure().nextInt(900000)).toString();
+      await p.setString('stb_key', key);
+    }
+    return key;
+  }
+
+  /// Link (and QR code) to edit this device's portals from a phone or PC.
+  static Future<String> editLink() async {
+    final m = await mac();
+    final k = await key();
+    return '$websiteUrl?mac=${Uri.encodeComponent(m)}&key=$k';
+  }
+
   // ----- Portals -----
 
   static Future<List<Portal>> localPortals() async {
     final p = await _prefs;
     final raw = p.getString('portals_local');
     if (raw == null) return [];
-    return _parse(jsonDecode(raw));
+    return _parse(jsonDecode(raw), remote: false);
   }
 
   static Future<void> saveLocalPortals(List<Portal> list) async {
@@ -48,7 +74,14 @@ class Device {
         'portals_local', jsonEncode(list.map((e) => e.toJson()).toList()));
   }
 
-  static List<Portal> _parse(dynamic raw) {
+  static Future<List<Portal>> cachedRemotePortals() async {
+    final p = await _prefs;
+    final raw = p.getString('portals_remote');
+    if (raw == null) return [];
+    return _parse(jsonDecode(raw), remote: true);
+  }
+
+  static List<Portal> _parse(dynamic raw, {required bool remote}) {
     if (raw is! List) return [];
     final out = <Portal>[];
     for (final e in raw) {
@@ -57,9 +90,46 @@ class Device {
       if (url.isEmpty) continue;
       final name = (e['name'] ?? '').toString().trim();
       out.add(Portal(
-          name: name.isEmpty ? 'Portail ${out.length + 1}' : name, url: url));
+          name: name.isEmpty ? 'Portail ${out.length + 1}' : name,
+          url: url,
+          remote: remote));
     }
     return out;
+  }
+
+  /// Portals added on the website for this MAC (falls back to cache).
+  static Future<List<Portal>> remotePortals() async {
+    try {
+      final res = await http
+          .post(
+            Uri.parse('$supabaseUrl/rest/v1/rpc/device_playlists'),
+            headers: {
+              'apikey': supabaseKey,
+              'Content-Type': 'application/json',
+            },
+            body: jsonEncode({'p_mac': await mac(), 'p_key': await key()}),
+          )
+          .timeout(const Duration(seconds: 15));
+      if (res.statusCode >= 200 && res.statusCode < 300) {
+        final text = utf8.decode(res.bodyBytes);
+        final list = _parse(text.isEmpty ? [] : jsonDecode(text), remote: true);
+        final p = await _prefs;
+        await p.setString('portals_remote',
+            jsonEncode(list.map((e) => e.toJson()).toList()));
+        return list;
+      }
+    } catch (_) {}
+    return cachedRemotePortals();
+  }
+
+  static Future<List<Portal>> allPortals({bool refresh = true}) async {
+    final remote = refresh ? await remotePortals() : await cachedRemotePortals();
+    final local = await localPortals();
+    final seen = <String>{};
+    return [
+      for (final p in [...remote, ...local])
+        if (seen.add(Stalker.normalize(p.url))) p,
+    ];
   }
 
   static Future<String?> activeUrl() async =>
