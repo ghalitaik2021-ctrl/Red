@@ -41,8 +41,8 @@ class StbLogo extends StatelessWidget {
   Widget build(BuildContext context) {
     return Text.rich(
       TextSpan(children: [
-        const TextSpan(text: 'ZT', style: TextStyle(color: kText)),
-        const TextSpan(text: ' STB', style: TextStyle(color: kAccent)),
+        const TextSpan(text: 'Smart', style: TextStyle(color: kText)),
+        const TextSpan(text: ' ZTR', style: TextStyle(color: kAccent)),
       ]),
       style: TextStyle(
           fontSize: size, fontWeight: FontWeight.w900, letterSpacing: 2),

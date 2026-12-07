@@ -34,7 +34,7 @@ Téléchargement : page **Releases**, fichier **ZTIPTV.apk**.
 
 ---
 
-# ZTSTB
+# Smart ZTR
 
 Lecteur IPTV style « boîtier » (portail MAG / Stalker) pour Android, dans le dossier `ztstb/`. Fonctionne avec l'adresse MAC + le lien du portail.
 
@@ -44,4 +44,4 @@ Lecteur IPTV style « boîtier » (portail MAG / Stalker) pour Android, dans le 
 - Films et séries (saisons / épisodes), choix de la langue audio et des sous-titres
 - Compatible télécommande Android TV
 
-Téléchargement : page **Releases**, fichier **ZTSTB.apk**.
+Téléchargement : page **Releases**, fichier **SmartZTR.apk**.

@@ -1,4 +1,4 @@
-name: Build ZTSTB APK
+name: Build Smart ZTR APK
 
 on:
   push:
@@ -44,17 +44,17 @@ jobs:
         run: flutter build apk --release
 
       - name: Rename APK
-        run: cp build/app/outputs/flutter-apk/app-release.apk ZTSTB.apk
+        run: cp build/app/outputs/flutter-apk/app-release.apk SmartZTR.apk
 
       - uses: actions/upload-artifact@v4
         with:
-          name: ZTSTB
-          path: ztstb/ZTSTB.apk
+          name: SmartZTR
+          path: ztstb/SmartZTR.apk
 
       - name: Publish release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ztstb-v1.0.${{ github.run_number }}
-          name: ZTSTB 1.0.${{ github.run_number }}
-          body: Téléchargez ZTSTB.apk et installez-le sur Android (téléphone, box ou Android TV).
-          files: ztstb/ZTSTB.apk
+          tag_name: smartztr-v1.0.${{ github.run_number }}
+          name: Smart ZTR 1.0.${{ github.run_number }}
+          body: Téléchargez SmartZTR.apk et installez-le sur Android (téléphone, box ou Android TV).
+          files: ztstb/SmartZTR.apk
