@@ -15,7 +15,7 @@ class PlayItem {
   final String? logo;
   final int? number;
   final String? channelId; // live only, for the EPG
-  final Future<String> Function() resolve;
+  final Future<List<String>> Function() resolve;
 
   const PlayItem({
     required this.title,
@@ -46,6 +46,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Timer? _hide;
   late int _i = widget.index;
   int _openId = 0;
+  List<String> _urls = const [];
+  int _u = 0;
   String? _error;
   bool _loading = true;
   bool _bar = true;
@@ -63,6 +65,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
     ]);
     _errorSub = _player.stream.error.listen((e) {
       if (!mounted) return;
+      if (_u + 1 < _urls.length) {
+        _u++;
+        _player.open(Media(_urls[_u], httpHeaders: Stalker.streamHeaders));
+        return;
+      }
       setState(() {
         _error = e;
         _loading = false;
@@ -80,9 +87,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
     });
     _flash();
     try {
-      final url = await _item.resolve();
+      final urls = await _item.resolve();
       if (id != _openId || !mounted) return;
-      await _player.open(Media(url, httpHeaders: Stalker.streamHeaders));
+      _urls = urls;
+      _u = 0;
+      await _player.open(Media(urls.first, httpHeaders: Stalker.streamHeaders));
       if (id != _openId || !mounted) return;
       setState(() => _loading = false);
     } catch (e) {
@@ -456,7 +465,7 @@ Future<void> playLive(BuildContext context, List<StbChannel> channels, int index
         number: c.number == 0 ? null : c.number,
         logo: c.logo,
         channelId: c.id,
-        resolve: () => stb.link('itv', c.cmd),
+        resolve: () => stb.links('itv', c.cmd),
       ),
   ];
   return Navigator.of(context).push(MaterialPageRoute(

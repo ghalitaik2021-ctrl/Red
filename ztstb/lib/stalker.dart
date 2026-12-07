@@ -455,26 +455,68 @@ class Stalker {
     return (i >= 0 ? c.substring(i) : c).trim();
   }
 
-  /// Real stream URL for a command. [module] is 'itv' or 'vod'.
-  Future<String> link(String module, String cmd, {int? episode}) async {
-    // Commands that already hold a direct link with no token placeholder
-    final direct = _clean(cmd);
-    final js = await call({
-      'type': module,
-      'action': 'create_link',
-      'cmd': cmd,
-      if (episode != null) 'series': '$episode',
-      'forced_storage': 'undefined',
-      'disable_ad': '0',
-      'download': '0',
-    });
-    var url = js is Map ? _clean(_s(js['cmd'])) : '';
-    if (url.isEmpty || !url.startsWith('http')) url = direct;
-    if (!url.startsWith('http')) {
-      throw StbException('Lien de lecture introuvable.');
-    }
-    return url;
+  static final _hostInPath =
+      RegExp(r'[a-z0-9.-]+\.[a-z]{2,}:\d+(?=/)', caseSensitive: false);
+
+  /// Some portals glue two links together, like
+  /// http://h.com:8080/u/p/h.com:8080/u/p/123?play_token=x
+  /// This rebuilds http://h.com:8080/u/p/123?play_token=x.
+  static String? _repair(String url) {
+    final uri = Uri.tryParse(url);
+    if (uri == null || uri.host.isEmpty) return null;
+    final schemeEnd = url.indexOf('://');
+    final pathStart = url.indexOf('/', schemeEnd + 3);
+    if (pathStart < 0) return null;
+    final rest = url.substring(pathStart);
+    final m = _hostInPath.allMatches(rest).toList();
+    if (m.isEmpty) return null;
+    final tail = rest.substring(m.last.end);
+    return url.substring(0, pathStart) + tail;
   }
+
+  static bool _usableDirect(String u) {
+    if (!u.startsWith('http')) return false;
+    final uri = Uri.tryParse(u);
+    if (uri == null || uri.host.isEmpty) return false;
+    return uri.host != 'localhost' && uri.host != '127.0.0.1';
+  }
+
+  /// Stream URLs to try, best first. [module] is 'itv' or 'vod'.
+  Future<List<String>> links(String module, String cmd, {int? episode}) async {
+    final out = <String>[];
+    final direct = _clean(cmd);
+    try {
+      final js = await call({
+        'type': module,
+        'action': 'create_link',
+        'cmd': cmd,
+        if (episode != null) 'series': '$episode',
+        'forced_storage': 'undefined',
+        'disable_ad': '0',
+        'download': '0',
+      });
+      final url = js is Map ? _clean(_s(js['cmd'])) : '';
+      if (url.startsWith('http')) {
+        final fixed = _repair(url);
+        if (fixed != null) {
+          out.add(fixed);
+          if (_usableDirect(direct) && episode == null) out.add(direct);
+          out.add(url);
+        } else {
+          out.add(url);
+          if (_usableDirect(direct) && episode == null) out.add(direct);
+        }
+      }
+    } on StbException {
+      if (!_usableDirect(direct)) rethrow;
+    }
+    if (out.isEmpty && _usableDirect(direct)) out.add(direct);
+    if (out.isEmpty) throw StbException('Lien de lecture introuvable.');
+    return out.toSet().toList();
+  }
+
+  Future<String> link(String module, String cmd, {int? episode}) async =>
+      (await links(module, cmd, episode: episode)).first;
 
   // ---------- Films / Séries ----------
 

@@ -355,7 +355,7 @@ class _DetailsDialogState extends State<_DetailsDialog> {
       builder: (_) => PlayerScreen(items: [
         PlayItem(
           title: it.name,
-          resolve: () => widget.stb.link('vod', it.cmd),
+          resolve: () => widget.stb.links('vod', it.cmd),
         ),
       ]),
     ));
@@ -367,7 +367,7 @@ class _DetailsDialogState extends State<_DetailsDialog> {
       for (final ep in s.episodes)
         PlayItem(
           title: '${it.name} - ${s.name} - Épisode $ep',
-          resolve: () => widget.stb.link('vod', s.cmd, episode: ep),
+          resolve: () => widget.stb.links('vod', s.cmd, episode: ep),
         ),
     ];
     Navigator.of(context).push(MaterialPageRoute(
@@ -494,7 +494,7 @@ class _DetailsDialogState extends State<_DetailsDialog> {
               builder: (_) => PlayerScreen(items: [
                 PlayItem(
                     title: '${widget.item.name} - ${s.name}',
-                    resolve: () => widget.stb.link('vod', s.cmd)),
+                    resolve: () => widget.stb.links('vod', s.cmd)),
               ]),
             )),
             icon: const Icon(Icons.play_arrow),
