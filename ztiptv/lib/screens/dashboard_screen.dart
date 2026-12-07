@@ -9,6 +9,7 @@ import '../main.dart';
 import '../models.dart';
 import '../storage.dart';
 import '../widgets/common.dart';
+import '../xtream.dart';
 import 'live_screen.dart';
 import 'playlists_screen.dart';
 import 'vod_screen.dart';
@@ -50,17 +51,38 @@ class _DashboardScreenState extends State<DashboardScreen> {
       _error = null;
     });
     try {
-      String? text = refresh ? null : await Storage.cached(widget.playlist.id);
-      text ??= await Storage.download(widget.playlist);
-      final data = await compute(buildPlaylistData, text);
-      if (data.live.isEmpty && data.movies.isEmpty && data.series.isEmpty) {
+      PlaylistData? data;
+      Object? xtreamError;
+      final creds = Xtream.fromUrl(widget.playlist.url);
+      if (creds != null) {
+        // Same way as IBO Player / Smarters: use the Xtream API.
+        try {
+          data = await Xtream.load(creds);
+        } catch (e) {
+          xtreamError = e;
+        }
+      }
+      if (data == null) {
+        try {
+          String? text =
+              refresh ? null : await Storage.cached(widget.playlist.id);
+          text ??= await Storage.download(widget.playlist);
+          data = await compute(buildPlaylistData, text);
+        } catch (e) {
+          throw xtreamError ?? e;
+        }
+      }
+      final result = data!;
+      if (result.live.isEmpty &&
+          result.movies.isEmpty &&
+          result.series.isEmpty) {
         throw AppException('Aucune chaîne trouvée dans cette playlist.');
       }
       final fav = Favorites(
           widget.playlist.id, await Storage.favorites(widget.playlist.id));
       if (!mounted) return;
       setState(() {
-        _data = data;
+        _data = result;
         _fav = fav;
         _loading = false;
       });

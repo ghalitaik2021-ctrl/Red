@@ -272,9 +272,41 @@ class _VodScreenState extends State<VodScreen> {
   }
 }
 
-class EpisodesScreen extends StatelessWidget {
+class EpisodesScreen extends StatefulWidget {
   final SeriesShow show;
   const EpisodesScreen({super.key, required this.show});
+
+  @override
+  State<EpisodesScreen> createState() => _EpisodesScreenState();
+}
+
+class _EpisodesScreenState extends State<EpisodesScreen> {
+  bool _loading = false;
+  String? _error;
+
+  SeriesShow get show => widget.show;
+
+  @override
+  void initState() {
+    super.initState();
+    if (show.episodes.isEmpty && show.loader != null) _load();
+  }
+
+  Future<void> _load() async {
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final eps = await show.loader!();
+      show.episodes
+        ..clear()
+        ..addAll(eps);
+    } catch (e) {
+      _error = e.toString();
+    }
+    if (mounted) setState(() => _loading = false);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -311,20 +343,38 @@ class EpisodesScreen extends StatelessWidget {
                     Text(show.group,
                         style: const TextStyle(color: Colors.white60)),
                     const SizedBox(height: 8),
-                    Text('${show.episodes.length} épisodes'),
+                    if (!_loading) Text('${show.episodes.length} épisodes'),
                     const SizedBox(height: 16),
-                    FilledButton.icon(
-                      autofocus: true,
-                      onPressed: () => _play(context, 0),
-                      icon: const Icon(Icons.play_arrow),
-                      label: const Text('Regarder'),
-                    ),
+                    if (show.episodes.isNotEmpty)
+                      FilledButton.icon(
+                        autofocus: true,
+                        onPressed: () => _play(context, 0),
+                        icon: const Icon(Icons.play_arrow),
+                        label: const Text('Regarder'),
+                      ),
                   ],
                 ),
               ),
             ],
           ),
           const SizedBox(height: 20),
+          if (_loading)
+            const Padding(
+              padding: EdgeInsets.all(32),
+              child: Center(child: CircularProgressIndicator()),
+            ),
+          if (_error != null)
+            Column(
+              children: [
+                Text(_error!, textAlign: TextAlign.center),
+                const SizedBox(height: 8),
+                FilledButton.icon(
+                  onPressed: _load,
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Réessayer'),
+                ),
+              ],
+            ),
           for (var i = 0; i < show.episodes.length; i++)
             Card(
               color: kPanel,
@@ -332,6 +382,11 @@ class EpisodesScreen extends StatelessWidget {
                 leading: CircleAvatar(child: Text('${i + 1}')),
                 title: Text(show.episodes[i].episode ?? show.episodes[i].name,
                     maxLines: 2, overflow: TextOverflow.ellipsis),
+                subtitle: show.episodes[i].episode != null &&
+                        show.episodes[i].name != show.name
+                    ? Text(show.episodes[i].name,
+                        maxLines: 1, overflow: TextOverflow.ellipsis)
+                    : null,
                 trailing: const Icon(Icons.play_circle_outline),
                 onTap: () => _play(context, i),
               ),

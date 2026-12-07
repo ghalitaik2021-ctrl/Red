@@ -78,6 +78,35 @@ class Storage {
     if (await f.exists()) await f.delete();
   }
 
+  /// GET a URL, trying several player user agents (many IPTV servers only
+  /// answer well-known players). Returns the body as text.
+  static Future<String> fetchText(Uri uri) async {
+    final tried = <String>[];
+    final agents = <String?>[userAgent, ...fallbackUserAgents, null];
+    for (final ua in agents.toSet()) {
+      try {
+        final req = http.Request('GET', uri)
+          ..followRedirects = true
+          ..maxRedirects = 10;
+        if (ua != null) req.headers['User-Agent'] = ua;
+        req.headers['Accept'] = '*/*';
+        final streamed =
+            await _client.send(req).timeout(const Duration(seconds: 60));
+        final r = await http.Response.fromStream(streamed)
+            .timeout(const Duration(seconds: 180));
+        if (r.statusCode == 200 && r.bodyBytes.isNotEmpty) {
+          if (ua != null) userAgent = ua;
+          return utf8.decode(r.bodyBytes, allowMalformed: true);
+        }
+        tried.add('${r.statusCode}');
+      } catch (_) {
+        tried.add('X');
+      }
+    }
+    throw AppException(
+        'Le serveur IPTV a refusé la connexion (${tried.join('/')}).');
+  }
+
   static Future<String> download(Playlist playlist) async {
     final Uri uri;
     try {
@@ -85,40 +114,15 @@ class Storage {
     } catch (_) {
       throw AppException('Le lien de la playlist n\'est pas valide.');
     }
-    // Many IPTV servers only answer well-known players, so try several.
-    http.Response? res;
-    final tried = <String>[];
-    for (final ua in [...fallbackUserAgents, null]) {
-      try {
-        final req = http.Request('GET', uri)
-          ..followRedirects = true
-          ..maxRedirects = 10;
-        if (ua != null) req.headers['User-Agent'] = ua;
-        req.headers['Accept'] = '*/*';
-        req.headers['Connection'] = 'keep-alive';
-        final streamed =
-            await _client.send(req).timeout(const Duration(seconds: 60));
-        final r = await http.Response.fromStream(streamed)
-            .timeout(const Duration(seconds: 120));
-        if (r.statusCode == 200 && r.bodyBytes.isNotEmpty) {
-          res = r;
-          if (ua != null) userAgent = ua;
-          break;
-        }
-        tried.add('${r.statusCode}');
-      } catch (e) {
-        tried.add('X');
-      }
-    }
-    if (res == null) {
+    final String text;
+    try {
+      text = await fetchText(uri);
+    } on AppException catch (e) {
       final shown = playlist.url.length > 90
           ? '${playlist.url.substring(0, 90)}...'
           : playlist.url;
-      throw AppException(
-          'Le serveur IPTV a refusé la playlist (${tried.join('/')}).\n'
-          'Vérifiez le lien ajouté sur le site :\n$shown');
+      throw AppException('${e.message}\nLien : $shown');
     }
-    final text = utf8.decode(res.bodyBytes, allowMalformed: true);
     if (!text.contains('#EXTINF') && !text.contains('#EXTM3U')) {
       throw AppException('Ce lien ne contient pas une playlist M3U valide.');
     }

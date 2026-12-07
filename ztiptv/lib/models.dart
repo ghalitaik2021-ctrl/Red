@@ -59,11 +59,16 @@ class SeriesShow {
   final String group;
   final List<Channel> episodes;
 
+  /// Xtream series id; episodes are then fetched on demand with [loader].
+  final String? seriesId;
+  Future<List<Channel>> Function()? loader;
+
   SeriesShow(
       {required this.name,
       required this.group,
       required this.episodes,
-      this.logo});
+      this.logo,
+      this.seriesId});
 }
 
 class PlaylistData {
