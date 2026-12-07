@@ -1,3 +1,4 @@
+// Smart ZTR - portal client (MAG / Stalker).
 import 'dart:async';
 import 'dart:convert';
 
