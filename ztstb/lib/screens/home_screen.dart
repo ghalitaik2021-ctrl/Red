@@ -1,10 +1,34 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../device.dart';
+import '../stalker.dart';
 import '../widgets/stb.dart';
 import 'live_screen.dart';
 import 'settings_screen.dart';
 import 'vod_screen.dart';
+
+enum _Kind { exit, tv, films, series, settings }
+
+class _TileDef {
+  final _Kind kind;
+  final String label;
+  final IconData icon;
+  final List<Color> colors;
+  const _TileDef(this.kind, this.label, this.icon, this.colors);
+}
+
+const _tiles = [
+  _TileDef(_Kind.exit, 'QUITTER', Icons.power_settings_new, []),
+  _TileDef(_Kind.tv, 'TV', Icons.live_tv_rounded,
+      [Color(0xFF1B5E7A), Color(0xFF0B2A3A)]),
+  _TileDef(_Kind.films, 'VIDÉO CLUB', Icons.movie_creation_rounded,
+      [Color(0xFFE8590C), Color(0xFF7A1F05)]),
+  _TileDef(_Kind.series, 'SÉRIES', Icons.video_library_rounded,
+      [Color(0xFF7B3FA0), Color(0xFF2E1240)]),
+  _TileDef(_Kind.settings, 'PARAMÈTRES', Icons.settings_rounded,
+      [Color(0xFF4F6D7A), Color(0xFF1C2B33)]),
+];
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -14,7 +38,11 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  int _tile = 1; // TV
+  final Map<_Kind, int> _sub = {};
+  final Map<_Kind, List<Genre>> _cats = {};
   String _mac = '';
+  String? _loadedFor;
 
   @override
   void initState() {
@@ -22,217 +50,444 @@ class _HomeScreenState extends State<HomeScreen> {
     Device.mac().then((m) {
       if (mounted) setState(() => _mac = m);
     });
+    _loadCats();
   }
 
-  Future<void> _open(Widget screen, {bool needsPortal = true}) async {
-    if (needsPortal && (Session.stb == null || Session.error != null)) {
+  bool get _connected => Session.stb != null && Session.error == null;
+
+  Future<void> _loadCats() async {
+    final stb = Session.stb;
+    if (!_connected || stb == null) return;
+    final key = Session.portal?.url;
+    if (_loadedFor == key) return;
+    _loadedFor = key;
+    _cats.clear();
+    _sub.clear();
+    Future<void> one(_Kind k, Future<List<Genre>> Function() f) async {
+      try {
+        final list = await f();
+        if (mounted) setState(() => _cats[k] = list);
+      } catch (_) {}
+    }
+
+    await Future.wait([
+      one(_Kind.tv, stb.liveGenres),
+      one(_Kind.films, () => stb.vodCategories('vod')),
+      one(_Kind.series, () => stb.vodCategories('series')),
+    ]);
+  }
+
+  /// Submenu entries for a tile: (id, title).
+  List<(String, String)> _menu(_Kind k) {
+    switch (k) {
+      case _Kind.tv:
+        return [
+          ('__all__', 'TOUTES'),
+          ('__fav__', 'FAVORIS'),
+          for (final g in _cats[k] ?? const <Genre>[])
+            (g.id, g.title.toUpperCase()),
+        ];
+      case _Kind.films:
+      case _Kind.series:
+        return [
+          for (final g in _cats[k] ?? const <Genre>[])
+            (g.id, g.title.toUpperCase()),
+        ];
+      default:
+        return const [];
+    }
+  }
+
+  void _move(int d) {
+    setState(() => _tile = (_tile + d).clamp(0, _tiles.length - 1));
+  }
+
+  void _moveSub(int d) {
+    final k = _tiles[_tile].kind;
+    final n = _menu(k).length;
+    if (n == 0) return;
+    setState(() => _sub[k] = ((_sub[k] ?? 0) + d).clamp(0, n - 1));
+  }
+
+  Future<void> _activate({int? subIndex}) async {
+    final t = _tiles[_tile];
+    if (t.kind == _Kind.exit) {
+      SystemNavigator.pop();
+      return;
+    }
+    if (t.kind == _Kind.settings) {
+      await Navigator.of(context)
+          .push(MaterialPageRoute(builder: (_) => const SettingsScreen()));
+      if (!mounted) return;
+      setState(() {});
+      _loadCats();
+      return;
+    }
+    if (!_connected) {
       final msg = Session.portal == null
           ? 'Aucun portail. Ajoutez le lien du portail dans Paramètres.'
           : 'Portail non connecté : ${Session.error}';
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(
-          content: Text(msg),
-          action: SnackBarAction(
-              label: 'Paramètres',
-              textColor: kAccent,
-              onPressed: () => _open(const SettingsScreen(),
-                  needsPortal: false)),
-        ));
+        ..showSnackBar(SnackBar(content: Text(msg)));
       return;
     }
+    final menu = _menu(t.kind);
+    final i = subIndex ?? _sub[t.kind] ?? 0;
+    final sel = menu.isEmpty ? null : menu[i.clamp(0, menu.length - 1)];
+    final Widget screen = switch (t.kind) {
+      _Kind.tv => LiveScreen(
+          initialGenre: sel?.$1 ?? '__all__', initialTitle: sel?.$2),
+      _Kind.films => VodScreen(module: 'vod', initialCategory: sel?.$1),
+      _ => VodScreen(module: 'series', initialCategory: sel?.$1),
+    };
     await Navigator.of(context)
         .push(MaterialPageRoute(builder: (_) => screen));
     if (mounted) setState(() {});
   }
 
+  KeyEventResult _onKey(FocusNode n, KeyEvent e) {
+    if (e is! KeyDownEvent && e is! KeyRepeatEvent) {
+      return KeyEventResult.ignored;
+    }
+    final k = e.logicalKey;
+    if (k == LogicalKeyboardKey.arrowLeft) {
+      _move(-1);
+    } else if (k == LogicalKeyboardKey.arrowRight) {
+      _move(1);
+    } else if (k == LogicalKeyboardKey.arrowUp) {
+      _moveSub(-1);
+    } else if (k == LogicalKeyboardKey.arrowDown) {
+      _moveSub(1);
+    } else if (k == LogicalKeyboardKey.select ||
+        k == LogicalKeyboardKey.enter ||
+        k == LogicalKeyboardKey.numpadEnter) {
+      _activate();
+    } else {
+      return KeyEventResult.ignored;
+    }
+    return KeyEventResult.handled;
+  }
+
   @override
   Widget build(BuildContext context) {
-    final tiles = [
-      _Tile(
-          icon: Icons.live_tv_rounded,
-          label: 'TV en direct',
-          autofocus: true,
-          onTap: () => _open(const LiveScreen())),
-      _Tile(
-          icon: Icons.movie_creation_outlined,
-          label: 'Films',
-          onTap: () => _open(const VodScreen(module: 'vod'))),
-      _Tile(
-          icon: Icons.video_library_outlined,
-          label: 'Séries',
-          onTap: () => _open(const VodScreen(module: 'series'))),
-      _Tile(
-          icon: Icons.settings_outlined,
-          label: 'Paramètres',
-          onTap: () => _open(const SettingsScreen(), needsPortal: false)),
-    ];
-
     return Scaffold(
       body: StbBackground(
-        child: Column(
-          children: [
-            const StbTopBar(back: false),
-            Expanded(
-              child: LayoutBuilder(builder: (context, c) {
-                final wide = c.maxWidth > 700;
-                if (wide) {
-                  final size = ((c.maxWidth - 120) / 4).clamp(120.0, 230.0);
-                  return Center(
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        for (final t in tiles)
-                          Padding(
-                            padding: const EdgeInsets.all(12),
-                            child: SizedBox(
-                                width: size, height: size * 1.05, child: t),
-                          ),
-                      ],
-                    ),
-                  );
-                }
-                return Center(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.all(20),
-                    child: GridView.count(
-                      crossAxisCount: 2,
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      mainAxisSpacing: 16,
-                      crossAxisSpacing: 16,
-                      children: tiles,
-                    ),
+        child: Focus(
+          autofocus: true,
+          onKeyEvent: _onKey,
+          child: LayoutBuilder(builder: (context, c) {
+            final scale = [c.maxWidth / 1000, c.maxHeight / 600]
+                .reduce((a, b) => a < b ? a : b)
+                .clamp(0.4, 1.25);
+            return Stack(
+              children: [
+                const Positioned(top: 14, right: 18, child: _DateStrip()),
+                const Positioned(top: 18, left: 22, child: StbLogo(size: 22)),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 46,
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      _submenu(scale),
+                      SizedBox(height: 14 * scale),
+                      _carousel(scale),
+                    ],
                   ),
-                );
-              }),
-            ),
-            _StatusBar(mac: _mac),
-          ],
+                ),
+                Positioned(
+                    left: 0, right: 0, bottom: 0, child: _statusLine()),
+              ],
+            );
+          }),
         ),
       ),
     );
   }
-}
 
-class _Tile extends StatelessWidget {
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-  final bool autofocus;
-
-  const _Tile(
-      {required this.icon,
-      required this.label,
-      required this.onTap,
-      this.autofocus = false});
-
-  @override
-  Widget build(BuildContext context) {
-    return StbFocus(
-      autofocus: autofocus,
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(18),
-      builder: (context, f) => AnimatedScale(
-        scale: f ? 1.07 : 1,
-        duration: const Duration(milliseconds: 150),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: f
-                  ? const [Color(0xFFFFC452), Color(0xFFF29A00)]
-                  : const [kPanelLight, kPanel],
-            ),
-            border: Border.all(color: f ? kAccent : kLine, width: 2),
-            boxShadow: f
-                ? [
-                    BoxShadow(
-                        color: kAccent.withOpacity(0.35),
-                        blurRadius: 24,
-                        spreadRadius: 1)
-                  ]
-                : const [],
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(icon, size: 64, color: f ? kOnAccent : kAccent),
-              const SizedBox(height: 14),
-              Text(label,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                      color: f ? kOnAccent : kText,
-                      fontSize: 17,
-                      fontWeight: FontWeight.w700)),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _StatusBar extends StatelessWidget {
-  final String mac;
-  const _StatusBar({required this.mac});
-
-  @override
-  Widget build(BuildContext context) {
-    final p = Session.portal;
-    final ok = p != null && Session.error == null && Session.stb != null;
-    final status = p == null
-        ? 'Aucun portail'
-        : ok
-            ? p.name
-            : 'Erreur : ${Session.error}';
+  Widget _submenu(double scale) {
+    final t = _tiles[_tile];
+    final menu = _menu(t.kind);
+    final w = 300 * scale;
+    final rowH = 30 * scale;
+    if (menu.isEmpty) {
+      String? text;
+      if (t.kind == _Kind.settings) text = 'MAC  $_mac';
+      if (t.kind == _Kind.exit) text = 'Fermer l\'application';
+      if ((t.kind == _Kind.films || t.kind == _Kind.series) && !_connected) {
+        text = 'Portail non connecté';
+      }
+      return SizedBox(
+        height: rowH * 5 + 40 * scale,
+        child: text == null
+            ? null
+            : Align(
+                alignment: Alignment.bottomCenter,
+                child: Container(
+                  width: w,
+                  padding: EdgeInsets.all(10 * scale),
+                  decoration: _boxDeco(),
+                  child: Text(text,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                          color: kAccent,
+                          fontSize: 14 * scale,
+                          fontWeight: FontWeight.w700)),
+                ),
+              ),
+      );
+    }
+    final sel = (_sub[t.kind] ?? 0).clamp(0, menu.length - 1);
+    const visible = 5;
+    final start = (sel - 2).clamp(0, (menu.length - visible).clamp(0, 1 << 30));
+    final end = (start + visible).clamp(0, menu.length);
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
-      decoration: const BoxDecoration(
-        color: Color(0x66000000),
-        border: Border(top: BorderSide(color: kLine)),
-      ),
-      child: Wrap(
-        spacing: 22,
-        runSpacing: 6,
-        crossAxisAlignment: WrapCrossAlignment.center,
+      width: w,
+      decoration: _boxDeco(),
+      padding: EdgeInsets.symmetric(horizontal: 6 * scale),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
         children: [
-          _kv('MAC', mac),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(Icons.circle,
-                  size: 10,
-                  color: ok ? const Color(0xFF3DDC84) : Colors.redAccent),
-              const SizedBox(width: 6),
-              ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 420),
-                child: Text(status,
+          _arrow(Icons.keyboard_arrow_up, () => _moveSub(-1), scale),
+          for (var i = start; i < end; i++)
+            GestureDetector(
+              onTap: () {
+                setState(() => _sub[t.kind] = i);
+                _activate(subIndex: i);
+              },
+              child: Container(
+                height: rowH,
+                margin: EdgeInsets.symmetric(vertical: 1.5 * scale),
+                padding: EdgeInsets.symmetric(horizontal: 10 * scale),
+                alignment: Alignment.centerLeft,
+                decoration: BoxDecoration(
+                  color: i == sel ? kAccent : kPanelLight.withOpacity(0.8),
+                  borderRadius: BorderRadius.circular(3),
+                ),
+                child: Text(menu[i].$2,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(color: kText, fontSize: 13)),
+                    style: TextStyle(
+                        color: i == sel ? kOnAccent : kText,
+                        fontSize: 13.5 * scale,
+                        fontWeight:
+                            i == sel ? FontWeight.w800 : FontWeight.w500)),
               ),
-            ],
-          ),
-          if (Session.account != null) _kv('Expire', Session.account!),
+            ),
+          for (var i = end - start; i < visible; i++)
+            SizedBox(height: rowH + 3 * scale),
+          _arrow(Icons.keyboard_arrow_down, () => _moveSub(1), scale),
         ],
       ),
     );
   }
 
-  Widget _kv(String k, String v) => Text.rich(
-        TextSpan(children: [
-          TextSpan(text: '$k  ', style: const TextStyle(color: kMuted)),
-          TextSpan(
-              text: v,
-              style: const TextStyle(
-                  color: kAccent,
-                  fontWeight: FontWeight.w700,
-                  fontFamily: 'monospace')),
-        ]),
-        style: const TextStyle(fontSize: 13),
+  BoxDecoration _boxDeco() => BoxDecoration(
+        color: kPanel.withOpacity(0.92),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: kLine, width: 1.5),
+        boxShadow: const [BoxShadow(color: Colors.black45, blurRadius: 14)],
       );
+
+  Widget _arrow(IconData icon, VoidCallback onTap, double scale) =>
+      GestureDetector(
+        onTap: onTap,
+        child: SizedBox(
+          height: 20 * scale,
+          width: double.infinity,
+          child: Icon(icon, color: kAccent, size: 22 * scale),
+        ),
+      );
+
+  Widget _carousel(double scale) {
+    final small = Size(200 * scale, 140 * scale);
+    final big = Size(240 * scale, 168 * scale);
+    Widget slot(int i) {
+      if (i < 0 || i >= _tiles.length) {
+        return SizedBox(width: small.width, height: big.height + 30 * scale);
+      }
+      final center = i == _tile;
+      final size = center ? big : small;
+      return GestureDetector(
+        onTap: () {
+          if (center) {
+            _activate();
+          } else {
+            setState(() => _tile = i);
+          }
+        },
+        child: SizedBox(
+          height: big.height + 30 * scale,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.end,
+            children: [
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 160),
+                width: size.width,
+                height: size.height,
+                padding: EdgeInsets.all(center ? 5 * scale : 0),
+                decoration: BoxDecoration(
+                  color: center ? kAccent : Colors.transparent,
+                  borderRadius: BorderRadius.circular(8),
+                  boxShadow: center
+                      ? [
+                          BoxShadow(
+                              color: kAccent.withOpacity(0.4),
+                              blurRadius: 22)
+                        ]
+                      : const [],
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(5),
+                  child: _TileArt(def: _tiles[i], scale: scale),
+                ),
+              ),
+              SizedBox(height: 6 * scale),
+              Text(_tiles[i].label,
+                  style: TextStyle(
+                      color: center ? kAccent : kText,
+                      fontSize: (center ? 17 : 14) * scale,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1)),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        IconButton(
+          iconSize: 44 * scale,
+          color: _tile > 0 ? kAccent : kLine,
+          icon: const Icon(Icons.chevron_left),
+          onPressed: () => _move(-1),
+        ),
+        slot(_tile - 1),
+        SizedBox(width: 14 * scale),
+        slot(_tile),
+        SizedBox(width: 14 * scale),
+        slot(_tile + 1),
+        IconButton(
+          iconSize: 44 * scale,
+          color: _tile < _tiles.length - 1 ? kAccent : kLine,
+          icon: const Icon(Icons.chevron_right),
+          onPressed: () => _move(1),
+        ),
+      ],
+    );
+  }
+
+  Widget _statusLine() {
+    final p = Session.portal;
+    final status = p == null
+        ? 'Aucun portail'
+        : _connected
+            ? p.name
+            : 'Erreur : ${Session.error}';
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 7),
+      color: const Color(0x55000000),
+      child: Row(
+        children: [
+          Icon(Icons.circle,
+              size: 9,
+              color: _connected ? const Color(0xFF3DDC84) : Colors.redAccent),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(status,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(color: kMuted, fontSize: 12)),
+          ),
+          if (Session.account != null)
+            Text('Expire : ${Session.account}   ',
+                style: const TextStyle(color: kMuted, fontSize: 12)),
+          Text('MAC $_mac',
+              style: const TextStyle(
+                  color: kAccent, fontSize: 12, fontWeight: FontWeight.w700)),
+        ],
+      ),
+    );
+  }
+}
+
+/// Artwork drawn for each home tile (no copied images).
+class _TileArt extends StatelessWidget {
+  final _TileDef def;
+  final double scale;
+  const _TileArt({required this.def, required this.scale});
+
+  @override
+  Widget build(BuildContext context) {
+    if (def.kind == _Kind.exit) {
+      // Test-card colour bars.
+      const bars = [
+        Color(0xFFC0C0C0), Color(0xFFC0C000), Color(0xFF00C0C0),
+        Color(0xFF00C000), Color(0xFFC000C0), Color(0xFFC00000),
+        Color(0xFF0000C0),
+      ];
+      return Stack(
+        fit: StackFit.expand,
+        children: [
+          Row(children: [
+            for (final c in bars) Expanded(child: ColoredBox(color: c)),
+          ]),
+          Center(
+            child: Icon(def.icon,
+                color: Colors.white.withOpacity(0.9), size: 54 * scale),
+          ),
+        ],
+      );
+    }
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: def.colors,
+        ),
+      ),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Positioned(
+            right: -20 * scale,
+            bottom: -24 * scale,
+            child: Icon(def.icon,
+                color: Colors.white.withOpacity(0.10), size: 150 * scale),
+          ),
+          Center(
+            child: Icon(def.icon, color: Colors.white, size: 64 * scale),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _DateStrip extends StatelessWidget {
+  const _DateStrip();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(24, 6, 14, 6),
+      decoration: BoxDecoration(
+        color: kBgTop.withOpacity(0.85),
+        borderRadius: const BorderRadius.only(
+          topLeft: Radius.circular(18),
+          bottomRight: Radius.circular(6),
+          topRight: Radius.circular(6),
+          bottomLeft: Radius.circular(6),
+        ),
+        border: Border.all(color: kLine),
+      ),
+      child: const StbClock(),
+    );
+  }
 }

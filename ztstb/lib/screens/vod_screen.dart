@@ -8,7 +8,8 @@ import 'player_screen.dart';
 class VodScreen extends StatefulWidget {
   /// 'vod' for films, 'series' for séries.
   final String module;
-  const VodScreen({super.key, required this.module});
+  final String? initialCategory;
+  const VodScreen({super.key, required this.module, this.initialCategory});
 
   @override
   State<VodScreen> createState() => _VodScreenState();
@@ -60,7 +61,10 @@ class _VodScreenState extends State<VodScreen> {
         _cats = cats;
         _loading = false;
       });
-      if (cats.isNotEmpty) _select(cats.first.id);
+      if (cats.isNotEmpty) {
+        final want = widget.initialCategory;
+        _select(cats.any((c) => c.id == want) ? want! : cats.first.id);
+      }
     } on StbException catch (e) {
       if (mounted) {
         setState(() {
