@@ -1,0 +1,535 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
+import 'package:http/http.dart' as http;
+
+class StbException implements Exception {
+  final String message;
+  StbException(this.message);
+
+  @override
+  String toString() => message;
+}
+
+class _AuthFailed implements Exception {}
+
+class Genre {
+  final String id;
+  final String title;
+  const Genre(this.id, this.title);
+}
+
+class StbChannel {
+  final String id;
+  final String name;
+  final int number;
+  final String cmd;
+  final String? logo;
+  final String genreId;
+
+  const StbChannel({
+    required this.id,
+    required this.name,
+    required this.number,
+    required this.cmd,
+    required this.logo,
+    required this.genreId,
+  });
+}
+
+class VodItem {
+  final String id;
+  final String name;
+  final String cmd;
+  final String? poster;
+  final String description;
+  final String year;
+  final String rating;
+  final bool isSeries;
+
+  /// 'vod' or 'series' : which API module this item comes from.
+  final String module;
+
+  const VodItem({
+    required this.id,
+    required this.name,
+    required this.cmd,
+    required this.poster,
+    required this.description,
+    required this.year,
+    required this.rating,
+    required this.isSeries,
+    required this.module,
+  });
+}
+
+class Season {
+  final String id;
+  final String name;
+  final String cmd;
+  final List<int> episodes;
+  const Season(
+      {required this.id,
+      required this.name,
+      required this.cmd,
+      required this.episodes});
+}
+
+class EpgEntry {
+  final String title;
+  final DateTime start;
+  final DateTime end;
+  const EpgEntry(this.title, this.start, this.end);
+}
+
+class VodPage<T> {
+  final List<T> items;
+  final int total;
+  const VodPage(this.items, this.total);
+}
+
+String _s(dynamic v) => v == null ? '' : v.toString();
+
+/// Client for MAG / Stalker / Ministra style portals (MAC authentication).
+class Stalker {
+  final String portal;
+  final String mac;
+
+  String? _api;
+  String? _referer;
+  String? _token;
+  Timer? _watchdog;
+  final http.Client _client = http.Client();
+
+  Stalker(this.portal, this.mac);
+
+  static const userAgent =
+      'Mozilla/5.0 (QtEmbedded; U; Linux; C) AppleWebKit/533.3 (KHTML, like Gecko) MAG200 stbapp ver: 2 rev: 250 Safari/533.3';
+
+  /// Headers to use for the video streams too.
+  static Map<String, String> get streamHeaders => {'User-Agent': userAgent};
+
+  bool get connected => _token != null;
+
+  static String normalize(String portal) {
+    var u = portal.trim();
+    if (u.isEmpty) return u;
+    if (!u.toLowerCase().startsWith('http')) u = 'http://$u';
+    return u;
+  }
+
+  /// Possible API addresses for a portal URL such as http://host:port/c/.
+  static List<String> candidates(String portal) {
+    final u = normalize(portal);
+    final uri = Uri.parse(u);
+    final origin =
+        '${uri.scheme}://${uri.host}${uri.hasPort ? ':${uri.port}' : ''}';
+    var path = uri.path;
+    if (path.endsWith('.php')) return [u];
+    path = path.replaceAll(RegExp(r'/+$'), '');
+    if (path.endsWith('/c')) path = path.substring(0, path.length - 2);
+    final out = <String>[
+      '$origin$path/portal.php',
+      '$origin$path/server/load.php',
+      if (!path.contains('stalker_portal'))
+        '$origin$path/stalker_portal/server/load.php',
+      '$origin/portal.php',
+      '$origin/stalker_portal/server/load.php',
+    ];
+    return out.toSet().toList();
+  }
+
+  String get _sn =>
+      md5.convert(utf8.encode(mac)).toString().toUpperCase().substring(0, 13);
+  String get _deviceId =>
+      sha256.convert(utf8.encode(mac)).toString().toUpperCase();
+  String get _signature =>
+      sha256.convert(utf8.encode(_sn + mac)).toString().toUpperCase();
+
+  Map<String, String> _headers(String referer) => {
+        'User-Agent': userAgent,
+        'X-User-Agent': 'Model: MAG250; Link: WiFi',
+        'Referer': referer,
+        'Accept': '*/*',
+        'Cookie':
+            'mac=${Uri.encodeComponent(mac)}; stb_lang=fr; timezone=${Uri.encodeComponent('Africa/Casablanca')}',
+        if (_token != null) 'Authorization': 'Bearer $_token',
+      };
+
+  String _refererFor(String api) {
+    final i = api.lastIndexOf('/');
+    var base = api.substring(0, i);
+    if (base.endsWith('/server')) base = base.substring(0, base.length - 7);
+    return '$base/c/';
+  }
+
+  Future<dynamic> _raw(String api, Map<String, String> params) async {
+    final uri = Uri.parse(api)
+        .replace(queryParameters: {...params, 'JsHttpRequest': '1-xml'});
+    final http.Response res;
+    try {
+      res = await _client
+          .get(uri, headers: _headers(_referer ?? _refererFor(api)))
+          .timeout(const Duration(seconds: 25));
+    } catch (_) {
+      throw StbException('Pas de connexion au portail. Vérifiez Internet.');
+    }
+    final body = utf8.decode(res.bodyBytes, allowMalformed: true);
+    if (res.statusCode == 401 ||
+        res.statusCode == 403 ||
+        body.contains('Authorization failed')) {
+      throw _AuthFailed();
+    }
+    if (res.statusCode != 200) {
+      throw StbException('Erreur du portail (${res.statusCode}).');
+    }
+    try {
+      final j = jsonDecode(body);
+      return j is Map ? j['js'] : null;
+    } catch (_) {
+      throw StbException('Réponse invalide du portail.');
+    }
+  }
+
+  /// Handshake + profile. Throws [StbException] with a readable message.
+  Future<void> connect() async {
+    final list = _api != null ? [_api!] : candidates(portal);
+    var lastError = 'Portail introuvable. Vérifiez le lien.';
+    for (final api in list) {
+      _token = null;
+      _referer = null;
+      try {
+        final js = await _raw(api, {
+          'type': 'stb',
+          'action': 'handshake',
+          'token': '',
+          'prehash': '0',
+        });
+        final tok = js is Map ? _s(js['token']) : '';
+        if (tok.isEmpty) continue;
+        _token = tok;
+        _api = api;
+        _referer = _refererFor(api);
+        await _profile();
+        _startWatchdog();
+        return;
+      } on _AuthFailed {
+        _token = null;
+        lastError = 'Cette adresse MAC n\'est pas activée sur ce portail.';
+      } on StbException catch (e) {
+        _token = null;
+        lastError = e.message;
+      }
+    }
+    throw StbException(lastError);
+  }
+
+  Future<void> _profile() async {
+    final ts = (DateTime.now().millisecondsSinceEpoch ~/ 1000).toString();
+    final js = await _raw(_api!, {
+      'type': 'stb',
+      'action': 'get_profile',
+      'hd': '1',
+      'ver':
+          'ImageDescription: 0.2.18-r23-250; ImageDate: Thu Sep 13 11:31:16 EEST 2018; PORTAL version: 5.6.2; API Version: JS API version: 343; STB API version: 146; Player Engine version: 0x58c',
+      'num_banks': '2',
+      'sn': _sn,
+      'stb_type': 'MAG250',
+      'client_type': 'STB',
+      'image_version': '218',
+      'video_out': 'hdmi',
+      'device_id': _deviceId,
+      'device_id2': _deviceId,
+      'signature': _signature,
+      'auth_second_step': '1',
+      'hw_version': '1.7-BD-00',
+      'not_valid_token': '0',
+      'timestamp': ts,
+      'api_signature': '262',
+      'prehash': '',
+    });
+    if (js is Map) {
+      if (_s(js['blocked']) == '1') {
+        throw StbException('Ce compte est bloqué par le fournisseur.');
+      }
+      final status = _s(js['status']);
+      final msg = _s(js['msg']);
+      if (status == '1' && msg.isNotEmpty) throw StbException(msg);
+    }
+  }
+
+  void _startWatchdog() {
+    _watchdog?.cancel();
+    _watchdog = Timer.periodic(const Duration(minutes: 2), (_) async {
+      try {
+        await _raw(_api!, {
+          'type': 'watchdog',
+          'action': 'get_events',
+          'init': '0',
+          'cur_play_type': '1',
+          'event_active_id': '0',
+        });
+      } catch (_) {}
+    });
+  }
+
+  void dispose() {
+    _watchdog?.cancel();
+    _client.close();
+  }
+
+  /// Authenticated call; reconnects once if the token expired.
+  Future<dynamic> call(Map<String, String> params) async {
+    if (_token == null) await connect();
+    try {
+      return await _raw(_api!, params);
+    } on _AuthFailed {
+      _token = null;
+      await connect();
+      try {
+        return await _raw(_api!, params);
+      } on _AuthFailed {
+        throw StbException(
+            'Cette adresse MAC n\'est pas activée sur ce portail.');
+      }
+    }
+  }
+
+  // ---------- Account ----------
+
+  /// Expiry / account text, if the portal gives it.
+  Future<String?> accountInfo() async {
+    try {
+      final js = await call({'type': 'account_info', 'action': 'get_main_info'});
+      if (js is! Map) return null;
+      for (final k in ['end_date', 'phone', 'expire_billing_date', 'tariff_expired_date']) {
+        final v = _s(js[k]).trim();
+        if (v.isNotEmpty && v != '0000-00-00 00:00:00') return v;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  // ---------- Live TV ----------
+
+  Future<List<Genre>> liveGenres() async {
+    final js = await call({'type': 'itv', 'action': 'get_genres'});
+    return _genres(js);
+  }
+
+  List<Genre> _genres(dynamic js) {
+    if (js is! List) return [];
+    return [
+      for (final g in js.whereType<Map>())
+        if (_s(g['id']) != '*' && _s(g['id']).isNotEmpty)
+          Genre(_s(g['id']), _s(g['title']).trim().isEmpty
+              ? 'Catégorie ${_s(g['id'])}'
+              : _s(g['title']).trim()),
+    ];
+  }
+
+  StbChannel _channel(Map m) => StbChannel(
+        id: _s(m['id']),
+        name: _s(m['name']).trim(),
+        number: int.tryParse(_s(m['number'])) ?? 0,
+        cmd: _s(m['cmd']),
+        logo: _s(m['logo']).isEmpty ? null : _absolute(_s(m['logo'])),
+        genreId: _s(m['tv_genre_id']),
+      );
+
+  String _absolute(String u) {
+    if (u.startsWith('http')) return u;
+    final base = Uri.parse(_api ?? normalize(portal));
+    final origin =
+        '${base.scheme}://${base.host}${base.hasPort ? ':${base.port}' : ''}';
+    return u.startsWith('/') ? '$origin$u' : '$origin/$u';
+  }
+
+  /// All channels of the portal (fast path), or null if not supported.
+  Future<List<StbChannel>?> allChannels() async {
+    try {
+      final js = await call({'type': 'itv', 'action': 'get_all_channels'});
+      final data = js is Map ? js['data'] : null;
+      if (data is! List || data.isEmpty) return null;
+      return data.whereType<Map>().map(_channel).toList();
+    } on StbException {
+      return null;
+    }
+  }
+
+  Future<List<StbChannel>> channelsOfGenre(String genreId) async {
+    final out = <StbChannel>[];
+    for (var p = 1; p <= 80; p++) {
+      final js = await call({
+        'type': 'itv',
+        'action': 'get_ordered_list',
+        'genre': genreId,
+        'force_ch_link_check': '',
+        'fav': '0',
+        'sortby': 'number',
+        'hd': '0',
+        'p': '$p',
+      });
+      if (js is! Map) break;
+      final data = js['data'];
+      if (data is! List || data.isEmpty) break;
+      out.addAll(data.whereType<Map>().map(_channel));
+      final total = int.tryParse(_s(js['total_items'])) ?? 0;
+      if (out.length >= total) break;
+    }
+    return out;
+  }
+
+  Future<List<EpgEntry>> shortEpg(String channelId) async {
+    try {
+      final js = await call({
+        'type': 'itv',
+        'action': 'get_short_epg',
+        'ch_id': channelId,
+        'size': '4',
+      });
+      if (js is! List) return [];
+      final out = <EpgEntry>[];
+      for (final e in js.whereType<Map>()) {
+        final s = int.tryParse(_s(e['start_timestamp']));
+        final t = int.tryParse(_s(e['stop_timestamp']));
+        if (s == null || t == null) continue;
+        out.add(EpgEntry(
+          _decode(_s(e['name'])),
+          DateTime.fromMillisecondsSinceEpoch(s * 1000),
+          DateTime.fromMillisecondsSinceEpoch(t * 1000),
+        ));
+      }
+      out.removeWhere((e) => e.end.isBefore(DateTime.now()));
+      return out;
+    } catch (_) {
+      return [];
+    }
+  }
+
+  String _decode(String s) {
+    // Some portals send base64 titles.
+    if (s.isNotEmpty && RegExp(r'^[A-Za-z0-9+/]+=*$').hasMatch(s) && s.length % 4 == 0 && s.length > 12) {
+      try {
+        final d = utf8.decode(base64.decode(s));
+        if (!d.contains('�')) return d;
+      } catch (_) {}
+    }
+    return s;
+  }
+
+  // ---------- Links ----------
+
+  static String _clean(String c) {
+    final i = c.indexOf('http');
+    return (i >= 0 ? c.substring(i) : c).trim();
+  }
+
+  /// Real stream URL for a command. [module] is 'itv' or 'vod'.
+  Future<String> link(String module, String cmd, {int? episode}) async {
+    // Commands that already hold a direct link with no token placeholder
+    final direct = _clean(cmd);
+    final js = await call({
+      'type': module,
+      'action': 'create_link',
+      'cmd': cmd,
+      if (episode != null) 'series': '$episode',
+      'forced_storage': 'undefined',
+      'disable_ad': '0',
+      'download': '0',
+    });
+    var url = js is Map ? _clean(_s(js['cmd'])) : '';
+    if (url.isEmpty || !url.startsWith('http')) url = direct;
+    if (!url.startsWith('http')) {
+      throw StbException('Lien de lecture introuvable.');
+    }
+    return url;
+  }
+
+  // ---------- Films / Séries ----------
+
+  /// [module] : 'vod' (films) or 'series'.
+  Future<List<Genre>> vodCategories(String module) async {
+    final js = await call({'type': module, 'action': 'get_categories'});
+    return _genres(js);
+  }
+
+  VodItem _vod(Map m, String module) {
+    final poster = _s(m['screenshot_uri']).isNotEmpty
+        ? _s(m['screenshot_uri'])
+        : _s(m['cover_big']).isNotEmpty
+            ? _s(m['cover_big'])
+            : _s(m['logo']);
+    return VodItem(
+      id: _s(m['id']),
+      name: _s(m['name']).trim(),
+      cmd: _s(m['cmd']),
+      poster: poster.isEmpty ? null : _absolute(poster),
+      description: _s(m['description']).trim(),
+      year: _s(m['year']).trim(),
+      rating: _s(m['rating_imdb']).trim(),
+      isSeries: module == 'series' || _s(m['is_series']) == '1',
+      module: module,
+    );
+  }
+
+  Future<VodPage<VodItem>> vodPage(String module, String categoryId, int page,
+      {String search = ''}) async {
+    final js = await call({
+      'type': module,
+      'action': 'get_ordered_list',
+      'category': categoryId,
+      'genre': categoryId,
+      'movie_id': '0',
+      'season_id': '0',
+      'episode_id': '0',
+      'sortby': 'added',
+      'hd': '0',
+      'not_ended': '0',
+      'fav': '0',
+      if (search.isNotEmpty) 'search': search,
+      'p': '$page',
+    });
+    if (js is! Map) return const VodPage([], 0);
+    final data = js['data'];
+    final items = data is List
+        ? data.whereType<Map>().map((m) => _vod(m, module)).toList()
+        : <VodItem>[];
+    return VodPage(items, int.tryParse(_s(js['total_items'])) ?? items.length);
+  }
+
+  Future<List<Season>> seasons(VodItem item) async {
+    final js = await call({
+      'type': item.module,
+      'action': 'get_ordered_list',
+      'movie_id': item.id,
+      'season_id': '0',
+      'episode_id': '0',
+      'sortby': 'added',
+      'p': '1',
+    });
+    final data = js is Map ? js['data'] : null;
+    if (data is! List) return [];
+    final out = <Season>[];
+    for (final m in data.whereType<Map>()) {
+      final eps = <int>[];
+      final raw = m['series'];
+      if (raw is List) {
+        for (final e in raw) {
+          final n = int.tryParse(_s(e));
+          if (n != null) eps.add(n);
+        }
+      }
+      out.add(Season(
+        id: _s(m['id']),
+        name: _s(m['name']).trim().isEmpty
+            ? 'Saison ${out.length + 1}'
+            : _s(m['name']).trim(),
+        cmd: _s(m['cmd']),
+        episodes: eps,
+      ));
+    }
+    return out;
+  }
+}

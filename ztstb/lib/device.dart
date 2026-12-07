@@ -1,0 +1,171 @@
+import 'dart:convert';
+import 'dart:math';
+
+import 'package:http/http.dart' as http;
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'stalker.dart';
+
+/// Same backend and website as ZTIPTV: the customer enters the MAC +
+/// Device Key on the website and adds the portal link remotely.
+const supabaseUrl = 'https://jydjaztpyieaaunzmftk.supabase.co';
+const supabaseKey = 'sb_publishable_pSz_ApDvvtrY5JbuAPFvlA_ZNjaEkf-';
+const websiteLabel = 'ghalitaik2021-ctrl.github.io/Red';
+
+class Portal {
+  final String name;
+  final String url;
+  final bool remote; // added from the website
+
+  const Portal({required this.name, required this.url, this.remote = false});
+
+  Map<String, dynamic> toJson() => {'name': name, 'url': url};
+}
+
+class Device {
+  static SharedPreferences? _p;
+  static Future<SharedPreferences> get _prefs async =>
+      _p ??= await SharedPreferences.getInstance();
+
+  /// Virtual MAG address (00:1A:79:xx:xx:xx), created once per device.
+  static Future<String> mac() async {
+    final p = await _prefs;
+    var mac = p.getString('stb_mac');
+    if (mac == null) {
+      final r = Random.secure();
+      final tail = List<int>.generate(3, (_) => r.nextInt(256));
+      mac = ['00', '1A', '79', ...tail.map((b) => b.toRadixString(16).padLeft(2, '0'))]
+          .join(':')
+          .toUpperCase();
+      await p.setString('stb_mac', mac);
+    }
+    return mac;
+  }
+
+  static Future<String> key() async {
+    final p = await _prefs;
+    var key = p.getString('stb_key');
+    if (key == null) {
+      key = (100000 + Random.secure().nextInt(900000)).toString();
+      await p.setString('stb_key', key);
+    }
+    return key;
+  }
+
+  // ----- Portals -----
+
+  static Future<List<Portal>> localPortals() async {
+    final p = await _prefs;
+    final raw = p.getString('portals_local');
+    if (raw == null) return [];
+    return _parse(jsonDecode(raw), remote: false);
+  }
+
+  static Future<void> saveLocalPortals(List<Portal> list) async {
+    final p = await _prefs;
+    await p.setString(
+        'portals_local', jsonEncode(list.map((e) => e.toJson()).toList()));
+  }
+
+  static Future<List<Portal>> cachedRemotePortals() async {
+    final p = await _prefs;
+    final raw = p.getString('portals_remote');
+    if (raw == null) return [];
+    return _parse(jsonDecode(raw), remote: true);
+  }
+
+  static List<Portal> _parse(dynamic raw, {required bool remote}) {
+    if (raw is! List) return [];
+    final out = <Portal>[];
+    for (final e in raw) {
+      if (e is! Map) continue;
+      final url = (e['url'] ?? '').toString().trim();
+      if (url.isEmpty) continue;
+      final name = (e['name'] ?? '').toString().trim();
+      out.add(Portal(
+          name: name.isEmpty ? 'Portail ${out.length + 1}' : name,
+          url: url,
+          remote: remote));
+    }
+    return out;
+  }
+
+  /// Portals added on the website for this MAC (falls back to cache).
+  static Future<List<Portal>> remotePortals() async {
+    try {
+      final res = await http
+          .post(
+            Uri.parse('$supabaseUrl/rest/v1/rpc/device_playlists'),
+            headers: {
+              'apikey': supabaseKey,
+              'Content-Type': 'application/json',
+            },
+            body: jsonEncode({'p_mac': await mac(), 'p_key': await key()}),
+          )
+          .timeout(const Duration(seconds: 15));
+      if (res.statusCode >= 200 && res.statusCode < 300) {
+        final text = utf8.decode(res.bodyBytes);
+        final list = _parse(text.isEmpty ? [] : jsonDecode(text), remote: true);
+        final p = await _prefs;
+        await p.setString('portals_remote',
+            jsonEncode(list.map((e) => e.toJson()).toList()));
+        return list;
+      }
+    } catch (_) {}
+    return cachedRemotePortals();
+  }
+
+  static Future<List<Portal>> allPortals({bool refresh = true}) async {
+    final remote = refresh ? await remotePortals() : await cachedRemotePortals();
+    final local = await localPortals();
+    final seen = <String>{};
+    return [
+      for (final p in [...remote, ...local])
+        if (seen.add(Stalker.normalize(p.url))) p,
+    ];
+  }
+
+  static Future<String?> activeUrl() async =>
+      (await _prefs).getString('portal_active');
+
+  static Future<void> setActiveUrl(String url) async =>
+      (await _prefs).setString('portal_active', url);
+
+  // ----- Favorites (per portal) -----
+
+  static Future<Set<String>> favorites(String portal) async =>
+      ((await _prefs).getStringList('fav:$portal') ?? const <String>[]).toSet();
+
+  static Future<void> setFavorites(String portal, Set<String> ids) async =>
+      (await _prefs).setStringList('fav:$portal', ids.toList());
+
+  static Future<String?> lastChannel(String portal) async =>
+      (await _prefs).getString('last_ch:$portal');
+
+  static Future<void> setLastChannel(String portal, String id) async =>
+      (await _prefs).setString('last_ch:$portal', id);
+}
+
+/// The running session: active portal + connected client.
+class Session {
+  static Portal? portal;
+  static Stalker? stb;
+  static String? error;
+  static String? account;
+
+  static Future<void> open(Portal p) async {
+    stb?.dispose();
+    portal = p;
+    error = null;
+    account = null;
+    final client = Stalker(p.url, await Device.mac());
+    stb = client;
+    await Device.setActiveUrl(p.url);
+    try {
+      await client.connect();
+      account = await client.accountInfo();
+    } on StbException catch (e) {
+      error = e.message;
+    }
+  }
+}
