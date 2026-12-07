@@ -54,7 +54,9 @@
     background: linear-gradient(135deg, var(--cyan), var(--violet)); }
   .step p { margin: 0; color: var(--muted); }
   footer { text-align: center; color: var(--muted); font-size: 13px; padding: 20px; }
-  .hidden { display: none; }
+  .hidden { display: none !important; }
+  .row-btns { display: flex; gap: 8px; }
+  .edit { background: rgba(0,180,216,.15); color: var(--cyan); padding: 10px 14px; font-size: 14px; }
 </style>
 </head>
 <body>
@@ -77,6 +79,10 @@
       <input id="mac" class="mono" placeholder="AA:BB:CC:DD:EE:FF" autocomplete="off" required>
       <label for="key">Device Key</label>
       <input id="key" class="mono" placeholder="123456" inputmode="numeric" autocomplete="off" required>
+      <div id="pinWrap" class="hidden">
+        <label for="pin">Code PIN de protection</label>
+        <input id="pin" class="mono" type="password" inputmode="numeric" placeholder="••••" autocomplete="off">
+      </div>
       <button class="primary" id="loginBtn" type="submit">Connexion</button>
       <div class="msg" id="loginMsg"></div>
     </form>
@@ -97,20 +103,33 @@
   </div>
 
   <div class="card hidden" id="addCard">
-    <h2>Ajouter une playlist</h2>
+    <h2 id="formTitle">Ajouter une playlist</h2>
     <form id="addForm">
       <label for="plName">Nom</label>
       <input id="plName" placeholder="Ex : Mon abonnement">
       <label for="plUrl">Lien M3U</label>
       <input id="plUrl" placeholder="http://..." required>
       <button class="primary" id="addBtn" type="submit">Ajouter la playlist</button>
+      <button class="ghost hidden" id="cancelEdit" type="button" style="width:100%;margin-top:10px">Annuler la modification</button>
       <div class="msg" id="addMsg"></div>
+    </form>
+  </div>
+
+  <div class="card hidden" id="pinCard">
+    <h2>🔒 Code PIN de protection</h2>
+    <p id="pinState" style="color:var(--muted);margin:0 0 6px"></p>
+    <form id="pinForm">
+      <label for="newPin" id="newPinLabel">Nouveau code PIN (4 à 8 chiffres)</label>
+      <input id="newPin" class="mono" type="password" inputmode="numeric" placeholder="••••" autocomplete="new-password">
+      <button class="primary" id="pinBtn" type="submit">Activer la protection</button>
+      <button class="danger hidden" id="pinRemove" type="button" style="width:100%;margin-top:10px">Retirer le code PIN</button>
+      <div class="msg" id="pinMsg"></div>
     </form>
   </div>
 
   <section class="steps">
     <div class="step"><b>1</b><p>Ouvrez l'application <strong>ZTIPTV</strong> : votre adresse MAC et votre Device Key s'affichent.</p></div>
-    <div class="step"><b>2</b><p>Entrez-les ici, puis ajoutez le lien M3U de votre abonnement.</p></div>
+    <div class="step"><b>2</b><p>Entrez-les ici, ajoutez le lien M3U de votre abonnement et protégez-le avec un code PIN.</p></div>
     <div class="step"><b>3</b><p>Dans l'application, appuyez sur <strong>Actualiser</strong> : vos chaînes apparaissent.</p></div>
   </section>
 </main>
@@ -121,8 +140,10 @@
 const SUPABASE_URL = 'https://jydjaztpyieaaunzmftk.supabase.co';
 const SUPABASE_KEY = 'sb_publishable_pSz_ApDvvtrY5JbuAPFvlA_ZNjaEkf-';
 
-let session = null;      // { mac, key }
+let session = null;      // { mac, key, pin }
 let playlists = [];
+let hasPin = false;
+let editIndex = -1;
 
 const $ = (id) => document.getElementById(id);
 
@@ -158,13 +179,14 @@ function normMac(v) {
   return hex.match(/.{2}/g).join(':');
 }
 
+function auth() { return { p_mac: session.mac, p_key: session.key, p_pin: session.pin || null }; }
+
 function render() {
-  $('devMac').textContent = session.mac;
+  $('devMac').textContent = session.mac + (hasPin ? '  🔒' : '');
   const list = $('list');
   list.innerHTML = '';
   if (!playlists.length) {
     list.innerHTML = '<div class="empty">Aucune playlist pour le moment.</div>';
-    return;
   }
   playlists.forEach((p, i) => {
     const row = document.createElement('div');
@@ -174,16 +196,48 @@ function render() {
     const n = document.createElement('div'); n.className = 'name'; n.textContent = p.name || ('Playlist ' + (i + 1));
     const u = document.createElement('div'); u.className = 'url'; u.textContent = p.url;
     info.append(n, u);
+    const btns = document.createElement('div'); btns.className = 'row-btns';
+    const ed = document.createElement('button');
+    ed.className = 'edit'; ed.type = 'button'; ed.textContent = 'Modifier';
+    ed.onclick = () => startEdit(i);
     const del = document.createElement('button');
     del.className = 'danger'; del.type = 'button'; del.textContent = 'Supprimer';
     del.onclick = () => removeAt(i);
-    row.append(info, del);
+    btns.append(ed, del);
+    row.append(info, btns);
     list.append(row);
   });
+  // protection card
+  $('pinState').textContent = hasPin
+    ? 'Protection active : le code PIN est demandé pour modifier vos playlists.'
+    : 'Aucune protection. Ajoutez un code PIN pour que personne d\'autre ne puisse modifier ou supprimer vos playlists.';
+  $('newPinLabel').textContent = hasPin ? 'Changer le code PIN (4 à 8 chiffres)' : 'Nouveau code PIN (4 à 8 chiffres)';
+  $('pinBtn').textContent = hasPin ? 'Changer le code PIN' : 'Activer la protection';
+  $('pinRemove').classList.toggle('hidden', !hasPin);
 }
 
+function startEdit(i) {
+  editIndex = i;
+  $('plName').value = playlists[i].name || '';
+  $('plUrl').value = playlists[i].url || '';
+  $('formTitle').textContent = 'Modifier la playlist';
+  $('addBtn').textContent = 'Enregistrer les modifications';
+  $('cancelEdit').classList.remove('hidden');
+  hide($('addMsg'));
+  $('addCard').scrollIntoView({ behavior: 'smooth' });
+}
+
+function stopEdit() {
+  editIndex = -1;
+  $('plName').value = ''; $('plUrl').value = '';
+  $('formTitle').textContent = 'Ajouter une playlist';
+  $('addBtn').textContent = 'Ajouter la playlist';
+  $('cancelEdit').classList.add('hidden');
+}
+$('cancelEdit').onclick = () => { stopEdit(); hide($('addMsg')); };
+
 async function save(next) {
-  await rpc('web_save', { p_mac: session.mac, p_key: session.key, p_playlists: next });
+  await rpc('web_save', { ...auth(), p_playlists: next });
   playlists = next;
   render();
 }
@@ -192,8 +246,13 @@ async function removeAt(i) {
   if (!confirm('Supprimer cette playlist ?')) return;
   try {
     await save(playlists.filter((_, j) => j !== i));
+    if (editIndex === i) stopEdit();
     show($('listMsg'), 'Playlist supprimée. Appuyez sur Actualiser dans l\'application.', 'ok');
   } catch (e) { show($('listMsg'), e.message); }
+}
+
+function remember() {
+  try { localStorage.setItem('ztiptv_session', JSON.stringify({ mac: session.mac, key: session.key })); } catch (_) {}
 }
 
 $('loginForm').onsubmit = async (e) => {
@@ -201,19 +260,21 @@ $('loginForm').onsubmit = async (e) => {
   hide($('loginMsg'));
   const mac = normMac($('mac').value);
   const key = $('key').value.trim();
+  const pin = $('pin').value.trim();
   if (!mac) return show($('loginMsg'), 'Adresse MAC invalide (format AA:BB:CC:DD:EE:FF).');
   if (!key) return show($('loginMsg'), 'Entrez la Device Key affichée dans l\'application.');
   $('loginBtn').disabled = true;
   try {
-    const res = await rpc('web_login', { p_mac: mac, p_key: key });
-    session = { mac, key };
-    playlists = Array.isArray(res) ? res : [];
-    try { localStorage.setItem('ztiptv_session', JSON.stringify(session)); } catch (_) {}
+    const res = await rpc('web_login', { p_mac: mac, p_key: key, p_pin: pin || null });
+    session = { mac, key, pin };
+    playlists = Array.isArray(res && res.playlists) ? res.playlists : [];
+    hasPin = !!(res && res.has_pin);
+    remember();
     $('loginCard').classList.add('hidden');
-    $('plCard').classList.remove('hidden');
-    $('addCard').classList.remove('hidden');
+    ['plCard', 'addCard', 'pinCard'].forEach((id) => $(id).classList.remove('hidden'));
     render();
   } catch (err) {
+    if (/PIN/.test(err.message)) $('pinWrap').classList.remove('hidden');
     show($('loginMsg'), err.message);
   } finally {
     $('loginBtn').disabled = false;
@@ -225,12 +286,15 @@ $('addForm').onsubmit = async (e) => {
   hide($('addMsg'));
   const url = $('plUrl').value.trim();
   if (!/^https?:\/\//i.test(url)) return show($('addMsg'), 'Le lien doit commencer par http:// ou https://');
-  const name = $('plName').value.trim() || ('Playlist ' + (playlists.length + 1));
+  const name = $('plName').value.trim() || ('Playlist ' + (editIndex >= 0 ? editIndex + 1 : playlists.length + 1));
   $('addBtn').disabled = true;
   try {
-    await save([...playlists, { name, url }]);
-    $('plName').value = ''; $('plUrl').value = '';
-    show($('addMsg'), 'Playlist ajoutée ✓ Appuyez sur Actualiser dans l\'application.', 'ok');
+    const next = [...playlists];
+    const editing = editIndex >= 0;
+    if (editing) next[editIndex] = { name, url }; else next.push({ name, url });
+    await save(next);
+    stopEdit();
+    show($('addMsg'), (editing ? 'Playlist modifiée ✓' : 'Playlist ajoutée ✓') + ' Appuyez sur Actualiser dans l\'application.', 'ok');
   } catch (err) {
     show($('addMsg'), err.message);
   } finally {
@@ -238,11 +302,40 @@ $('addForm').onsubmit = async (e) => {
   }
 };
 
+async function setPin(newPin) {
+  await rpc('web_set_pin', { ...auth(), p_new_pin: newPin });
+  session.pin = newPin || '';
+  hasPin = !!newPin;
+  render();
+}
+
+$('pinForm').onsubmit = async (e) => {
+  e.preventDefault();
+  hide($('pinMsg'));
+  const p = $('newPin').value.trim();
+  if (!/^\d{4,8}$/.test(p)) return show($('pinMsg'), 'Le code PIN doit contenir 4 à 8 chiffres.');
+  $('pinBtn').disabled = true;
+  try {
+    await setPin(p);
+    $('newPin').value = '';
+    show($('pinMsg'), 'Code PIN enregistré ✓ Gardez-le bien : il sera demandé à chaque connexion.', 'ok');
+  } catch (err) { show($('pinMsg'), err.message); }
+  finally { $('pinBtn').disabled = false; }
+};
+
+$('pinRemove').onclick = async () => {
+  if (!confirm('Retirer la protection par code PIN ?')) return;
+  try {
+    await setPin(null);
+    show($('pinMsg'), 'Protection retirée.', 'ok');
+  } catch (err) { show($('pinMsg'), err.message); }
+};
+
 $('logout').onclick = () => {
-  session = null; playlists = [];
+  session = null; playlists = []; hasPin = false; stopEdit();
   try { localStorage.removeItem('ztiptv_session'); } catch (_) {}
-  $('plCard').classList.add('hidden');
-  $('addCard').classList.add('hidden');
+  ['plCard', 'addCard', 'pinCard'].forEach((id) => $(id).classList.add('hidden'));
+  $('pin').value = '';
   $('loginCard').classList.remove('hidden');
 };
 
