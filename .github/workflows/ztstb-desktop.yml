@@ -33,13 +33,16 @@ jobs:
           New-Item -ItemType Directory -Force -Path out/SmartZTR | Out-Null
           Copy-Item -Recurse build/windows/x64/runner/Release/* out/SmartZTR/
           Compress-Archive -Path out/SmartZTR -DestinationPath SmartZTR-Windows.zip
-      - uses: actions/upload-artifact@v4
+      - uses: softprops/action-gh-release@v2
         with:
-          name: windows
-          path: ztstb/SmartZTR-Windows.zip
+          tag_name: smartztr-windows-v1.0.${{ github.run_number }}
+          name: Smart ZTR Windows 1.0.${{ github.run_number }}
+          body: Téléchargez SmartZTR-Windows.zip, décompressez-le, puis lancez SmartZTR.exe.
+          files: ztstb/SmartZTR-Windows.zip
 
   macos:
     runs-on: macos-latest
+    timeout-minutes: 120
     defaults:
       run:
         working-directory: ztstb
@@ -57,26 +60,10 @@ jobs:
         run: |
           cd build/macos/Build/Products/Release
           ditto -c -k --sequesterRsrc --keepParent "Smart ZTR.app" "$GITHUB_WORKSPACE/ztstb/SmartZTR-Mac.zip"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: macos
-          path: ztstb/SmartZTR-Mac.zip
-
-  release:
-    needs: [windows, macos]
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          path: dist
-          merge-multiple: true
       - uses: softprops/action-gh-release@v2
         with:
-          tag_name: smartztr-pc-v1.0.${{ github.run_number }}
-          name: Smart ZTR PC / Mac 1.0.${{ github.run_number }}
-          body: |
-            Windows : téléchargez SmartZTR-Windows.zip, décompressez, puis lancez SmartZTR.exe.
-            Mac : téléchargez SmartZTR-Mac.zip, décompressez, puis clic droit sur « Smart ZTR » > Ouvrir (la première fois).
-          files: |
-            dist/SmartZTR-Windows.zip
-            dist/SmartZTR-Mac.zip
+          tag_name: smartztr-mac-v1.0.${{ github.run_number }}
+          name: Smart ZTR Mac 1.0.${{ github.run_number }}
+          body: Téléchargez SmartZTR-Mac.zip, décompressez-le, puis clic droit sur « Smart ZTR » > Ouvrir (la première fois).
+          files: ztstb/SmartZTR-Mac.zip
+
