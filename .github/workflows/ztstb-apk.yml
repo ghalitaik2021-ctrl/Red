@@ -61,3 +61,13 @@ jobs:
           name: Smart ZTR 1.0.${{ github.run_number }}
           body: Téléchargez SmartZTR.apk et installez-le sur Android (téléphone, box ou Android TV).
           files: ztstb/SmartZTR.apk
+
+      - name: Update fixed download link (Downloader code)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: smartztr-apk
+          name: Smart ZTR – dernière version (lien fixe)
+          body: Lien fixe, toujours la dernière version. Utilisé pour le code Downloader.
+          files: ztstb/SmartZTR.apk
+          overwrite_files: true
+          make_latest: false
