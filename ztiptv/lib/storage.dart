@@ -9,13 +9,18 @@ import 'models.dart';
 
 const fallbackUserAgents = [
   'VLC/3.0.20 LibVLC/3.0.20',
+  'Dalvik/2.1.0 (Linux; U; Android 13; SM-A536B Build/TP1A.220624.014)',
   'IPTVSmartersPlayer',
   'okhttp/4.12.0',
+  'Lavf/60.16.100',
+  'TiviMate/4.7.0 (Android 13)',
   'Mozilla/5.0 (Linux; Android 13) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0 Mobile Safari/537.36',
 ];
 
 /// User agent sent to the IPTV server; set to the one that worked.
 String userAgent = fallbackUserAgents.first;
+
+final _client = http.Client();
 
 class Storage {
   static Future<List<Playlist>> playlists() async {
@@ -82,26 +87,36 @@ class Storage {
     }
     // Many IPTV servers only answer well-known players, so try several.
     http.Response? res;
-    int? lastStatus;
-    for (final ua in fallbackUserAgents) {
+    final tried = <String>[];
+    for (final ua in [...fallbackUserAgents, null]) {
       try {
-        final r = await http
-            .get(uri, headers: {'User-Agent': ua, 'Accept': '*/*'})
-            .timeout(const Duration(seconds: 90));
+        final req = http.Request('GET', uri)
+          ..followRedirects = true
+          ..maxRedirects = 10;
+        if (ua != null) req.headers['User-Agent'] = ua;
+        req.headers['Accept'] = '*/*';
+        req.headers['Connection'] = 'keep-alive';
+        final streamed =
+            await _client.send(req).timeout(const Duration(seconds: 60));
+        final r = await http.Response.fromStream(streamed)
+            .timeout(const Duration(seconds: 120));
         if (r.statusCode == 200 && r.bodyBytes.isNotEmpty) {
           res = r;
-          userAgent = ua;
+          if (ua != null) userAgent = ua;
           break;
         }
-        lastStatus = r.statusCode;
-      } catch (_) {
-        // try the next user agent
+        tried.add('${r.statusCode}');
+      } catch (e) {
+        tried.add('X');
       }
     }
     if (res == null) {
-      throw AppException(lastStatus == null
-          ? 'Impossible de contacter le serveur. Vérifiez le lien, votre abonnement et votre connexion Internet.'
-          : 'Le serveur a refusé la playlist (erreur $lastStatus). Vérifiez que votre abonnement est actif.');
+      final shown = playlist.url.length > 90
+          ? '${playlist.url.substring(0, 90)}...'
+          : playlist.url;
+      throw AppException(
+          'Le serveur IPTV a refusé la playlist (${tried.join('/')}).\n'
+          'Vérifiez le lien ajouté sur le site :\n$shown');
     }
     final text = utf8.decode(res.bodyBytes, allowMalformed: true);
     if (!text.contains('#EXTINF') && !text.contains('#EXTM3U')) {
