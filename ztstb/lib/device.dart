@@ -1,6 +1,9 @@
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:crypto/crypto.dart';
+import 'package:flutter/services.dart';
+
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -28,22 +31,54 @@ class Device {
       _p ??= await SharedPreferences.getInstance();
 
   /// Virtual MAG address (00:1A:79:xx:xx:xx), created once per device.
+  static const _channel = MethodChannel('zt/device');
+  static String? _nativeId;
+
+  /// Hardware-based ID from Android (Widevine / ANDROID_ID). Empty if none.
+  static Future<String> nativeId() async {
+    if (_nativeId != null) return _nativeId!;
+    try {
+      _nativeId = (await _channel.invokeMethod<String>('deviceId')) ?? '';
+    } catch (_) {
+      _nativeId = '';
+    }
+    return _nativeId!;
+  }
+
+  static List<int> _hash(String s) => sha256.convert(utf8.encode(s)).bytes;
+
+  /// Virtual MAG address (00:1A:79:xx:xx:xx). Computed from the device
+  /// itself, so it stays the same after reinstalling the app.
   static Future<String> mac() async {
     final p = await _prefs;
-    var mac = p.getString('stb_mac');
-    if (mac == null) {
+    final id = await nativeId();
+    String mac;
+    if (id.isNotEmpty) {
+      final h = _hash('smartztr-mac:$id');
+      mac = ['00', '1A', '79', ...h.take(3).map((b) => b.toRadixString(16).padLeft(2, '0'))]
+          .join(':')
+          .toUpperCase();
+    } else {
+      final saved = p.getString('stb_mac');
+      if (saved != null) return saved;
       final r = Random.secure();
       final tail = List<int>.generate(3, (_) => r.nextInt(256));
       mac = ['00', '1A', '79', ...tail.map((b) => b.toRadixString(16).padLeft(2, '0'))]
           .join(':')
           .toUpperCase();
-      await p.setString('stb_mac', mac);
     }
+    await p.setString('stb_mac', mac);
     return mac;
   }
 
   static Future<String> key() async {
     final p = await _prefs;
+    final id = await nativeId();
+    if (id.isNotEmpty) {
+      final h = _hash('smartztr-key:$id');
+      final n = (h[0] << 24 | h[1] << 16 | h[2] << 8 | h[3]) % 900000;
+      return (100000 + n).toString();
+    }
     var key = p.getString('stb_key');
     if (key == null) {
       key = (100000 + Random.secure().nextInt(900000)).toString();

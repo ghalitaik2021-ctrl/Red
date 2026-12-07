@@ -34,6 +34,9 @@ jobs:
 
       - name: Configure Android
         run: python3 tool/patch_android.py
+        env:
+          KEYSTORE_B64: ${{ secrets.ZT_KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ZT_KEYSTORE_PASSWORD }}
 
       - run: flutter pub get
 

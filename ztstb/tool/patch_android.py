@@ -35,3 +35,93 @@ if "LEANBACK_LAUNCHER" not in s:
 
 manifest.write_text(s, encoding="utf-8")
 print(s)
+
+
+# ---------------------------------------------------------------------------
+# Stable device ID (same MAC after reinstall / reset) + fixed signing key.
+# ---------------------------------------------------------------------------
+import base64
+import os
+
+kt_files = list(Path("android/app/src/main").rglob("MainActivity.kt"))
+if kt_files:
+    kt = kt_files[0]
+    pkg = re.search(r"^package\s+([\w.]+)", kt.read_text(encoding="utf-8"), re.M).group(1)
+    kt.write_text(f'''package {pkg}
+
+import android.media.MediaDrm
+import android.os.Build
+import android.provider.Settings
+import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+import java.util.UUID
+
+class MainActivity : FlutterActivity() {{
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {{
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "zt/device")
+            .setMethodCallHandler {{ call, result ->
+                if (call.method == "deviceId") result.success(deviceId()) else result.notImplemented()
+            }}
+    }}
+
+    /** Widevine ID (kept after reinstall and factory reset), else ANDROID_ID. */
+    private fun deviceId(): String {{
+        try {{
+            val widevine = UUID(-0x121074568629b532L, -0x5c37d8232ae2de13L)
+            val drm = MediaDrm(widevine)
+            val id = drm.getPropertyByteArray(MediaDrm.PROPERTY_DEVICE_UNIQUE_ID)
+            @Suppress("DEPRECATION")
+            drm.release()
+            if (id != null && id.isNotEmpty()) {{
+                return "wv:" + id.joinToString("") {{ String.format("%02x", it) }}
+            }}
+        }} catch (e: Throwable) {{
+        }}
+        val a = Settings.Secure.getString(contentResolver, Settings.Secure.ANDROID_ID)
+        return if (a.isNullOrEmpty()) "" else "aid:$a"
+    }}
+}}
+''', encoding="utf-8")
+    print("MainActivity written:", kt)
+
+ks_b64 = os.environ.get("KEYSTORE_B64", "").strip()
+ks_pass = os.environ.get("KEYSTORE_PASSWORD", "").strip()
+if ks_b64 and ks_pass:
+    Path("android/app/zt-release.jks").write_bytes(base64.b64decode(ks_b64))
+    kts = Path("android/app/build.gradle.kts")
+    groovy = Path("android/app/build.gradle")
+    if kts.exists():
+        g = kts.read_text(encoding="utf-8")
+        block = (
+            '    signingConfigs {\n'
+            '        create("ztrelease") {\n'
+            '            storeFile = file("zt-release.jks")\n'
+            f'            storePassword = "{ks_pass}"\n'
+            '            keyAlias = "zt"\n'
+            f'            keyPassword = "{ks_pass}"\n'
+            '        }\n'
+            '    }\n'
+        )
+        g = g.replace("    buildTypes {", block + "\n    buildTypes {", 1)
+        g = g.replace('signingConfigs.getByName("debug")', 'signingConfigs.getByName("ztrelease")')
+        kts.write_text(g, encoding="utf-8")
+    elif groovy.exists():
+        g = groovy.read_text(encoding="utf-8")
+        block = (
+            '    signingConfigs {\n'
+            '        ztrelease {\n'
+            "            storeFile file('zt-release.jks')\n"
+            f"            storePassword '{ks_pass}'\n"
+            "            keyAlias 'zt'\n"
+            f"            keyPassword '{ks_pass}'\n"
+            '        }\n'
+            '    }\n'
+        )
+        g = g.replace("    buildTypes {", block + "\n    buildTypes {", 1)
+        g = g.replace("signingConfig signingConfigs.debug", "signingConfig signingConfigs.ztrelease")
+        groovy.write_text(g, encoding="utf-8")
+    print("Release signing: fixed key")
+else:
+    print("Release signing: no KEYSTORE secret, using debug key")

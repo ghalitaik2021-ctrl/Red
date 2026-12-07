@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:math';
 
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -39,27 +40,63 @@ class DeviceRecord {
 }
 
 class Cloud {
-  /// The device "MAC address": generated once and kept on the device,
-  /// because Android and iOS no longer give apps the real hardware address.
+  static const _channel = MethodChannel('zt/device');
+  static String? _nativeId;
+
+  /// Hardware-based ID from Android (Widevine / ANDROID_ID). Empty if none.
+  static Future<String> nativeId() async {
+    if (_nativeId != null) return _nativeId!;
+    try {
+      _nativeId = (await _channel.invokeMethod<String>('deviceId')) ?? '';
+    } catch (_) {
+      _nativeId = '';
+    }
+    return _nativeId!;
+  }
+
+  /// 8 bytes from a string (FNV-1a 64-bit).
+  static List<int> _hash8(String s) {
+    var h = 0xcbf29ce484222325;
+    for (final c in utf8.encode(s)) {
+      h ^= c;
+      h *= 0x100000001b3;
+    }
+    return [for (var i = 0; i < 8; i++) (h >> (8 * i)) & 0xFF];
+  }
+
+  /// The device "MAC address". Computed from the device itself (Android),
+  /// so it stays the same after reinstalling the app.
   static Future<String> deviceMac() async {
     final p = await SharedPreferences.getInstance();
-    var mac = p.getString('device_mac');
-    if (mac == null) {
+    final id = await nativeId();
+    List<int> bytes;
+    if (id.isNotEmpty) {
+      final a = _hash8('ztiptv-mac:$id');
+      bytes = a.sublist(0, 6);
+    } else {
+      final saved = p.getString('device_mac');
+      if (saved != null) return saved;
       final r = Random.secure();
-      final bytes = List<int>.generate(6, (_) => r.nextInt(256));
-      bytes[0] = (bytes[0] & 0xFE) | 0x02; // locally administered address
-      mac = bytes
-          .map((b) => b.toRadixString(16).padLeft(2, '0'))
-          .join(':')
-          .toUpperCase();
-      await p.setString('device_mac', mac);
+      bytes = List<int>.generate(6, (_) => r.nextInt(256));
     }
+    bytes[0] = (bytes[0] & 0xFE) | 0x02; // locally administered address
+    final mac = bytes
+        .map((b) => b.toRadixString(16).padLeft(2, '0'))
+        .join(':')
+        .toUpperCase();
+    await p.setString('device_mac', mac);
     return mac;
   }
 
   /// 6-digit key shown next to the MAC; required on the website.
   static Future<String> deviceKey() async {
     final p = await SharedPreferences.getInstance();
+    final id = await nativeId();
+    if (id.isNotEmpty) {
+      final a = _hash8('ztiptv-key:$id');
+      final n = (a[0] << 16 | a[1] << 8 | a[2]) % 900000;
+      return (100000 + n).toString();
+    }
     var key = p.getString('device_key');
     if (key == null) {
       key = (100000 + Random.secure().nextInt(900000)).toString();
