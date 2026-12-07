@@ -25,7 +25,7 @@ jobs:
       - run: flutter create --org com.ztstb --project-name ztstb --platforms windows .
       - run: python tool/patch_desktop.py windows
       - run: flutter pub get
-      - run: dart run flutter_launcher_icons -f flutter_launcher_icons-desktop.yaml
+      - run: dart run flutter_launcher_icons -f desktop_icons.yaml
       - run: flutter build windows --release
       - name: Zip
         shell: pwsh
@@ -54,7 +54,7 @@ jobs:
       - run: flutter create --org com.ztstb --project-name ztstb --platforms macos .
       - run: python3 tool/patch_desktop.py macos
       - run: flutter pub get
-      - run: dart run flutter_launcher_icons -f flutter_launcher_icons-desktop.yaml
+      - run: dart run flutter_launcher_icons -f desktop_icons.yaml
       - run: flutter build macos --release
       - name: Zip
         run: |
