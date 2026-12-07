@@ -1,0 +1,82 @@
+name: Build Smart ZTR Windows + Mac
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'ztstb/**'
+      - '.github/workflows/ztstb-desktop.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    defaults:
+      run:
+        working-directory: ztstb
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: flutter create --org com.ztstb --project-name ztstb --platforms windows .
+      - run: python tool/patch_desktop.py windows
+      - run: flutter pub get
+      - run: dart run flutter_launcher_icons -f flutter_launcher_icons-desktop.yaml
+      - run: flutter build windows --release
+      - name: Zip
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force -Path out/SmartZTR | Out-Null
+          Copy-Item -Recurse build/windows/x64/runner/Release/* out/SmartZTR/
+          Compress-Archive -Path out/SmartZTR -DestinationPath SmartZTR-Windows.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: ztstb/SmartZTR-Windows.zip
+
+  macos:
+    runs-on: macos-latest
+    defaults:
+      run:
+        working-directory: ztstb
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: flutter create --org com.ztstb --project-name ztstb --platforms macos .
+      - run: python3 tool/patch_desktop.py macos
+      - run: flutter pub get
+      - run: dart run flutter_launcher_icons -f flutter_launcher_icons-desktop.yaml
+      - run: flutter build macos --release
+      - name: Zip
+        run: |
+          cd build/macos/Build/Products/Release
+          ditto -c -k --sequesterRsrc --keepParent "Smart ZTR.app" "$GITHUB_WORKSPACE/ztstb/SmartZTR-Mac.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: macos
+          path: ztstb/SmartZTR-Mac.zip
+
+  release:
+    needs: [windows, macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: smartztr-pc-v1.0.${{ github.run_number }}
+          name: Smart ZTR PC / Mac 1.0.${{ github.run_number }}
+          body: |
+            Windows : téléchargez SmartZTR-Windows.zip, décompressez, puis lancez SmartZTR.exe.
+            Mac : téléchargez SmartZTR-Mac.zip, décompressez, puis clic droit sur « Smart ZTR » > Ouvrir (la première fois).
+          files: |
+            dist/SmartZTR-Windows.zip
+            dist/SmartZTR-Mac.zip

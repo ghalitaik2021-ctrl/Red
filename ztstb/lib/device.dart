@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
@@ -37,6 +38,26 @@ class Device {
   /// Hardware-based ID from Android (Widevine / ANDROID_ID). Empty if none.
   static Future<String> nativeId() async {
     if (_nativeId != null) return _nativeId!;
+    try {
+      if (Platform.isWindows) {
+        final r = await Process.run('reg', [
+          'query',
+          r'HKLM\SOFTWARE\Microsoft\Cryptography',
+          '/v',
+          'MachineGuid'
+        ]);
+        final m = RegExp(r'MachineGuid\s+REG_SZ\s+(\S+)').firstMatch('${r.stdout}');
+        return _nativeId = m == null ? '' : 'win:${m.group(1)}';
+      }
+      if (Platform.isMacOS) {
+        final r = await Process.run(
+            '/usr/sbin/ioreg', ['-rd1', '-c', 'IOPlatformExpertDevice']);
+        final m = RegExp(r'"IOPlatformUUID"\s*=\s*"([^"]+)"').firstMatch('${r.stdout}');
+        return _nativeId = m == null ? '' : 'mac:${m.group(1)}';
+      }
+    } catch (_) {
+      return _nativeId = '';
+    }
     try {
       _nativeId = (await _channel.invokeMethod<String>('deviceId')) ?? '';
     } catch (_) {

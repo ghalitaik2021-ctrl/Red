@@ -178,9 +178,9 @@ class _HomeScreenState extends State<HomeScreen> {
           autofocus: true,
           onKeyEvent: _onKey,
           child: LayoutBuilder(builder: (context, c) {
-            final scale = [c.maxWidth / 1000, c.maxHeight / 600]
+            final scale = [c.maxWidth / 900, c.maxHeight / 490]
                 .reduce((a, b) => a < b ? a : b)
-                .clamp(0.4, 1.25);
+                .clamp(0.4, 1.6);
             return Stack(
               children: [
                 const Positioned(top: 14, right: 18, child: _DateStrip()),
