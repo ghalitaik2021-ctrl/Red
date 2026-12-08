@@ -1,0 +1,6 @@
+{
+  "appId": "ma.saloni.app",
+  "appName": "Saloni",
+  "webDir": "www",
+  "android": { "backgroundColor": "#4a2a6e" }
+}

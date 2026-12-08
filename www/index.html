@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>صالوني Saloni</title>
+<meta name="claude:search" content="تطبيق صالوني لحجز المواعيد عند الحلاقة وصالونات التجميل ديال الرجال والنسا. الكليان كيختار الصالون والخدمة والنهار والساعة وكيحجز، وصاحب الصالون كيشوف الحجوزات ديال النهار وكيبدّل الأثمنة والأوقات. A booking app for barbers and beauty salons, similar to Booksy or Fresha, in a plum and coral mobile app design.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Reem+Kufi:wght@600;700&family=Tajawal:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday app, warm and tidy
+   IDEA the appointment book on a salon's counter, turned into a phone app
+   PICTURE the scissors logo whose two loops (sand and coral) stand for men's and women's salons; inside, the slot grid is the picture
+   COLOUR plum header field, sand ground, coral accent for actions
+   TYPE Reem Kufi for the wordmark, Tajawal for everything else
+   LAYOUT one phone-width column, tab bar at the bottom; centred column on a laptop */
+:root{color-scheme:light dark;--bg:light-dark(#f6efe6,#16101e);--card:light-dark(#fff,#211a2c);--ink:light-dark(#1d1428,#f3ecf7);--mut:light-dark(#6b5f76,#b4a8c0);--line:light-dark(#e6dccf,#362b45);--plum:#4a2a6e;--plum2:light-dark(#efe6f7,#2d2140);--coral:#e94f66;--sand:#f3c9a0;--ok:light-dark(#1f7a4d,#5fd29a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 Tajawal,"Segoe UI",Tahoma,sans-serif;overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+.wrap{max-width:560px;margin:0 auto;padding:0 16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+ <symbol id="logo" viewBox="0 0 100 100">
+  <rect width="100" height="100" rx="26" fill="#4a2a6e"/>
+  <line x1="36" y1="64" x2="68" y2="12" stroke="#f3c9a0" stroke-width="8" stroke-linecap="round"/>
+  <line x1="64" y1="64" x2="32" y2="12" stroke="#e94f66" stroke-width="8" stroke-linecap="round"/>
+  <circle cx="29" cy="75" r="11" fill="none" stroke="#f3c9a0" stroke-width="7"/>
+  <circle cx="71" cy="75" r="11" fill="none" stroke="#e94f66" stroke-width="7"/>
+  <path d="M62 66 q9 -6 18 -1" fill="none" stroke="#e94f66" stroke-width="3" stroke-linecap="round"/>
+  <circle cx="50" cy="40.7" r="5" fill="#4a2a6e" stroke="#fff" stroke-width="2.5"/>
+ </symbol>
+ <symbol id="sc" viewBox="0 0 100 100">
+  <line x1="36" y1="64" x2="68" y2="12" stroke="currentColor" stroke-width="9" stroke-linecap="round"/>
+  <line x1="64" y1="64" x2="32" y2="12" stroke="currentColor" stroke-width="9" stroke-linecap="round"/>
+  <circle cx="29" cy="75" r="11" fill="none" stroke="currentColor" stroke-width="8"/>
+  <circle cx="71" cy="75" r="11" fill="none" stroke="currentColor" stroke-width="8"/>
+ </symbol>
+</svg>
+
+<style>
+.top{background:var(--plum);color:#fff;padding-top:max(14px,env(safe-area-inset-top,0px))}
+.brand{display:flex;align-items:center;gap:12px;padding-block:10px 16px}
+.brand svg{width:52px;height:52px;flex:none;filter:drop-shadow(0 3px 0 rgba(0,0,0,.25))}
+.wm{font:700 34px/1 "Reem Kufi",Tajawal,sans-serif;letter-spacing:0}
+.dom{font-size:14px;color:var(--sand);direction:ltr;text-align:right}
+.brand .demo{margin-inline-start:auto;font-size:13px;background:rgba(255,255,255,.12);padding:4px 10px;border-radius:99px}
+</style>
+<header class="top">
+ <div class="wrap brand">
+  <svg aria-label="لوغو صالوني"><use href="#logo"/></svg>
+  <div><div class="wm">صالوني</div><div class="dom">saloni.ma</div></div>
+  <span class="demo">نسخة تجريبية</span>
+ </div>
+</header>
+
+<style>
+main{padding-bottom:150px}
+.sec{padding-block:18px}
+h1{font:800 30px/1.1 Tajawal,sans-serif;margin:0 0 6px;text-wrap:balance}
+h2{font:800 20px/1.2 Tajawal,sans-serif;margin:22px 0 10px}
+.mut{color:var(--mut);font-size:14px}
+.search{background:var(--plum);padding-bottom:18px}
+.inp{width:100%;min-height:48px;border:1.5px solid var(--line);background:var(--card);border-radius:14px;padding:10px 14px;font-size:16px}
+.search .inp{border:0}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-block:4px;scrollbar-width:none}
+.chip{flex:none;min-height:44px;padding:8px 16px;border-radius:99px;border:1.5px solid var(--line);background:var(--card);font-weight:700}
+.search .chip{border-color:rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#fff}
+.chip[aria-pressed=true]{background:var(--coral)!important;border-color:var(--coral)!important;color:#fff}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:14px}
+.sal{display:grid;grid-template-columns:64px minmax(0,1fr);gap:14px;align-items:center;width:100%;text-align:start;margin-bottom:12px}
+.av{width:64px;height:64px;border-radius:16px;display:grid;place-items:center;color:#fff}
+.av svg{width:36px;height:36px}
+.nm{font-weight:800;font-size:18px;line-height:1.2}
+.tag{display:inline-block;font-size:13px;font-weight:700;padding:2px 10px;border-radius:99px;background:var(--plum2)}
+.tag.f{background:color-mix(in srgb,var(--coral) 18%,transparent)}
+.nx{color:var(--ok);font-weight:700;font-size:14px;white-space:nowrap}
+.empty{text-align:center;padding:36px 12px;color:var(--mut)}
+.empty svg{width:64px;height:64px;color:var(--line)}
+</style>
+<main id="view" aria-live="polite"></main>
+
+<style>
+.back{border:0;background:none;min-height:44px;padding:0;font-weight:700;color:var(--sand)}
+.ban{color:#fff;padding-block:6px 22px}
+.ban h1{color:#fff}
+.ban .mut{color:rgba(255,255,255,.8)}
+.svc{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;width:100%;text-align:start;border:1.5px solid var(--line);background:var(--card);border-radius:14px;padding:12px 14px;margin-bottom:8px;min-height:56px}
+.svc[aria-pressed=true]{border-color:var(--coral);box-shadow:inset 0 0 0 1px var(--coral)}
+.pr{font-weight:800;white-space:nowrap}
+.days{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:4px}
+.day{flex:none;scroll-snap-align:start;width:72px;min-height:72px;border-radius:14px;border:1.5px solid var(--line);background:var(--card);display:grid;place-items:center;line-height:1.15;padding:6px}
+.day b{font-size:22px}
+.day small{font-size:13px;color:var(--mut)}
+.day[aria-pressed=true]{background:var(--plum);border-color:var(--plum);color:#fff}
+.day[aria-pressed=true] small{color:var(--sand)}
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:8px;direction:ltr}
+.slot{min-height:46px;border-radius:12px;border:1.5px solid var(--line);background:var(--card);font-weight:700;font-variant-numeric:tabular-nums}
+.slot:disabled{opacity:.35;text-decoration:line-through;cursor:not-allowed}
+.slot[aria-pressed=true]{background:var(--coral);border-color:var(--coral);color:#fff}
+label{display:block;font-weight:700;font-size:14px;margin:12px 0 6px}
+.bar{position:fixed;inset-inline:0;bottom:calc(68px + env(safe-area-inset-bottom,0px));z-index:5;padding:10px 0;background:color-mix(in srgb,var(--bg) 92%,transparent);backdrop-filter:blur(8px);border-top:1px solid var(--line)}
+.bar .wrap{display:flex;gap:12px;align-items:center}
+.sum{flex:1;font-size:14px;line-height:1.3}
+.btn{min-height:50px;border:0;border-radius:14px;padding:0 22px;background:var(--coral);color:#fff;font-weight:800;font-size:17px}
+.btn:disabled{opacity:.45}
+.btn.ghost{background:var(--plum2);color:var(--ink)}
+.closed{color:var(--coral);font-weight:700;font-size:14px;margin:8px 0}
+.card.closed{margin:0 0 10px}
+.err{color:var(--coral);font-size:14px;margin-top:6px}
+</style>
+
+<style>
+.bk{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px 14px;align-items:start;margin-bottom:10px}
+.tm{font:800 26px/1 Tajawal,sans-serif;font-variant-numeric:tabular-nums;direction:ltr;min-width:3.2em}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.st{background:var(--plum);color:#fff;border-radius:16px;padding:12px}
+.st b{display:block;font-size:clamp(22px,6vw,28px);line-height:1.1;white-space:nowrap}
+.st span{font-size:13px;color:var(--sand)}
+.acts{display:flex;gap:6px;grid-column:1/-1;flex-wrap:wrap}
+.mini{min-height:40px;padding:0 12px;border-radius:10px;border:1.5px solid var(--line);background:var(--card);font-weight:700;font-size:14px}
+.mini[aria-pressed=true].y{background:var(--ok);border-color:var(--ok);color:#fff}
+.mini[aria-pressed=true].n{background:var(--coral);border-color:var(--coral);color:#fff}
+.link{display:flex;gap:8px;align-items:center;background:var(--plum2);border-radius:14px;padding:8px 8px 8px 14px}
+.link code{flex:1;direction:ltr;text-align:left;font-weight:700;overflow-wrap:anywhere}
+.ed{display:grid;grid-template-columns:minmax(0,1fr) 96px 44px;gap:8px;margin-bottom:8px}
+.ed .inp{min-height:44px}
+.x{border:0;background:var(--plum2);border-radius:12px;font-size:20px}
+details summary{cursor:pointer;font-weight:800;min-height:44px;display:flex;align-items:center}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 10px}
+.sheet{position:fixed;inset:0;z-index:20;background:rgba(20,10,30,.55);display:grid;align-items:end}
+.sheet .in{background:var(--card);border-radius:24px 24px 0 0;padding:24px 16px calc(24px + env(safe-area-inset-bottom,0px));max-width:560px;width:100%;margin:0 auto;animation:up .25s ease-out}
+@keyframes up{from{transform:translateY(40px);opacity:0}}
+.wa{display:flex;align-items:center;justify-content:center;min-height:50px;border-radius:14px;background:#1f9d55;color:#fff;font-weight:800;text-decoration:none;margin-top:14px}
+.toast{position:fixed;top:16px;inset-inline:16px;z-index:30;max-width:420px;margin:0 auto;background:var(--ink);color:var(--bg);padding:12px 16px;border-radius:14px;font-weight:700;text-align:center}
+</style>
+
+<style>
+.tabs{position:fixed;inset-inline:0;bottom:0;z-index:6;background:var(--card);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom,0px)}
+.tabs .wrap{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))}
+.tab{border:0;background:none;min-height:68px;font-weight:700;font-size:14px;color:var(--mut);display:grid;place-items:center;gap:2px;padding:6px}
+.tab svg{width:26px;height:26px}
+.tab[aria-current=page]{color:var(--coral)}
+</style>
+<nav class="tabs" aria-label="القائمة">
+ <div class="wrap">
+  <button class="tab" data-tab="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>الصالونات</button>
+  <button class="tab" data-tab="mine"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M8 3v4M16 3v4M3 10h18"/></svg>حجوزاتي</button>
+  <button class="tab" data-tab="owner"><svg viewBox="0 0 100 100"><use href="#sc"/></svg>صاحب الصالون</button>
+ </div>
+</nav>
+<div id="pop"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const KEY='saloni-v1';
+const SEED=[
+ {id:'yassine',name:'صالون ياسين',type:'m',city:'الدار البيضاء',area:'المعاريف',phone:'0600000001',open:'10:00',close:'21:00',color:'#4a2a6e',services:[{n:'حلاقة',p:40,d:30},{n:'حلاقة + لحية',p:60,d:60},{n:'لحية',p:25,d:30},{n:'حلاقة الأطفال',p:30,d:30},{n:'كيراتين للرجال',p:200,d:90}]},
+ {id:'nour',name:'نور بيوتي',type:'f',city:'الرباط',area:'أكدال',phone:'0600000002',open:'09:30',close:'20:00',color:'#c2405a',services:[{n:'براشينغ',p:80,d:60},{n:'قص الشعر',p:100,d:60},{n:'صباغة',p:250,d:120},{n:'ماكياج',p:200,d:60},{n:'منيكير',p:70,d:30}]},
+ {id:'atlas',name:'Atlas Barber',type:'m',city:'مراكش',area:'جليز',phone:'0600000003',open:'11:00',close:'22:00',color:'#2f5d7c',services:[{n:'Fade',p:50,d:30},{n:'حلاقة + لحية',p:70,d:60},{n:'تنظيف البشرة',p:80,d:30}]},
+ {id:'yasmine',name:'ياسمين للتجميل',type:'f',city:'فاس',area:'المدينة الجديدة',phone:'0600000004',open:'10:00',close:'19:00',color:'#8a3c8f',services:[{n:'براشينغ',p:60,d:30},{n:'حنة',p:120,d:60},{n:'صباغة',p:220,d:120},{n:'بديكير',p:80,d:60}]},
+ {id:'famille',name:'صالون العائلة',type:'mf',city:'طنجة',area:'مسنانة',phone:'0600000005',open:'10:00',close:'21:00',color:'#b4672e',services:[{n:'حلاقة رجال',p:35,d:30},{n:'قص الشعر نسا',p:80,d:60},{n:'حلاقة الأطفال',p:25,d:30},{n:'براشينغ',p:60,d:30}]}
+];
+let st=null;
+try{st=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!st||!Array.isArray(st.salons))st={salons:SEED,bookings:[],status:{},mine:'yassine',me:{name:'',phone:''}};
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+const ui={tab:'home',f:'all',q:'',city:'',salon:null,svc:0,date:null,time:null,odate:null,err:''};
+
+const pad=n=>String(n).padStart(2,'0');
+const ymd=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const addDay=n=>{const d=new Date();d.setDate(d.getDate()+n);return d};
+const today=()=>ymd(new Date());
+const DAYS=['الأحد','الاثنين','الثلاثاء','الأربعاء','الخميس','الجمعة','السبت'];
+const MON=['يناير','فبراير','مارس','أبريل','ماي','يونيو','يوليوز','غشت','شتنبر','أكتوبر','نونبر','دجنبر'];
+const parse=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
+const dayName=s=>{const t=today();if(s===t)return 'اليوم';if(s===ymd(addDay(1)))return 'غدا';return DAYS[parse(s).getDay()]};
+const longDate=s=>{const d=parse(s);return dayName(s)+' '+d.getDate()+' '+MON[d.getMonth()]};
+const toMin=t=>{const[a,b]=t.split(':').map(Number);return a*60+b};
+const toT=m=>pad(Math.floor(m/60))+':'+pad(m%60);
+const hash=s=>{let x=7;for(const c of s)x=(x*31+c.charCodeAt(0))%100003;return x};
+const NM={m:['كريم','سعيد','أمين','مهدي','يوسف','حمزة'],f:['سارة','هند','نادية','ليلى','إيمان','سلمى']};
+const TYPE={m:'رجال',f:'نساء',mf:'رجال ونساء'};
+const salon=id=>st.salons.find(s=>s.id===id);
+const nowMin=()=>{const d=new Date();return d.getHours()*60+d.getMinutes()};
+
+const slots=s=>{const r=[];for(let m=toMin(s.open);m+30<=toMin(s.close);m+=30)r.push(toT(m));return r};
+function dayList(s,date){
+ const out=[];
+ slots(s).forEach(t=>{const k=hash(s.id+date+t);if(k%5===0&&s.services.length){const sv=s.services[k%s.services.length];const pool=s.type==='mf'?NM.m.concat(NM.f):NM[s.type];out.push({id:'x'+k+t,salon:s.id,date,time:t,name:pool[k%pool.length],svc:sv.n,price:sv.p,dur:30,seed:true})}});
+ st.bookings.filter(b=>b.salon===s.id&&b.date===date&&!b.cancel).forEach(b=>out.push(b));
+ return out.sort((a,b)=>a.time.localeCompare(b.time));
+}
+function busy(s,date){const set=new Set();dayList(s,date).forEach(b=>{for(let i=0;i<Math.ceil(b.dur/30);i++)set.add(toT(toMin(b.time)+i*30))});return set}
+const isClosed=(s,date)=>((st.closed||{})[s.id]||[]).includes(date);
+function free(s,date,t,dur){
+ if(isClosed(s,date))return false;
+ if(date===today()&&toMin(t)<=nowMin())return false;
+ if(toMin(t)+dur>toMin(s.close))return false;
+ const b=busy(s,date);for(let i=0;i<Math.ceil(dur/30);i++)if(b.has(toT(toMin(t)+i*30)))return false;return true;
+}
+function nextFree(s){for(let i=0;i<7;i++){const d=ymd(addDay(i));const t=slots(s).find(t=>free(s,d,t,30));if(t)return dayName(d)+' '+t}return 'ما كاينش هاد السيمانة'}
+const av=s=>`<div class="av" style="background:${esc(s.color)}"><svg><use href="#sc"/></svg></div>`;
+const tagc=t=>t==='f'?'tag f':'tag';
+
+function toast(m){const e=document.createElement('div');e.className='toast';e.textContent=m;document.body.append(e);setTimeout(()=>e.remove(),2200)}
+
+function vHome(){
+ const cities=[...new Set(st.salons.map(s=>s.city))];
+ const q=ui.q.trim();
+ const list=st.salons.filter(s=>(ui.f==='all'||s.type===ui.f||s.type==='mf')&&(!ui.city||s.city===ui.city)&&(!q||(s.name+s.area+s.city).includes(q)));
+ return `<div class="search"><div class="wrap">
+  <h1 style="color:#fff">لقا الصالون ديالك واحجز بلا تسناية</h1>
+  <input class="inp" id="q" type="search" placeholder="قلّب بالسمية ولا الحومة" value="${esc(ui.q)}" aria-label="البحث">
+  <div class="chips" style="margin-top:10px">${[['all','الكل'],['m','رجال'],['f','نساء']].map(([k,l])=>`<button class="chip" data-f="${k}" aria-pressed="${ui.f===k}">${l}</button>`).join('')}
+  <select class="chip" id="city" aria-label="المدينة"><option value="">جميع المدن</option>${cities.map(c=>`<option ${ui.city===c?'selected':''}>${esc(c)}</option>`).join('')}</select></div>
+ </div></div>
+ <div class="wrap sec"><p class="mut" style="margin:0 0 12px">${list.length} صالونات · الصالونات والحجوزات هنا أمثلة تجريبية</p>
+ ${list.map(s=>`<button class="card sal" data-open="${esc(s.id)}">${av(s)}<div><div class="nm">${esc(s.name)}</div>
+  <div class="row mut"><span class="${tagc(s.type)}">${TYPE[s.type]}</span>${esc(s.area)}، ${esc(s.city)}</div>
+  <div class="row" style="justify-content:space-between;margin-top:4px"><span class="nx">أقرب وقت: ${nextFree(s)}</span><span class="mut">من ${Math.min(...s.services.map(x=>x.p))} درهم</span></div></div></button>`).join('')||`<div class="empty"><svg><use href="#sc"/></svg><p>ما لقينا حتى صالون. جرّب سمية أخرى.</p></div>`}
+ </div>`;
+}
+
+function vSalon(){
+ const s=salon(ui.salon);if(!s){ui.tab='home';return vHome()}
+ const sv=s.services[ui.svc]||s.services[0];
+ if(!ui.date)ui.date=today();
+ const days=[...Array(7)].map((_,i)=>ymd(addDay(i)));
+ const ok=sv&&ui.time&&free(s,ui.date,ui.time,sv.d);
+ return `<div class="ban" style="background:${esc(s.color)}"><div class="wrap">
+  <button class="back" data-go="home">→ رجوع</button>
+  <div class="row" style="gap:14px;margin-top:4px">${av(s).replace('class="av"','class="av" style="background:rgba(255,255,255,.15)"')}<div><h1>${esc(s.name)}</h1>
+  <div class="mut">${TYPE[s.type]} · ${esc(s.area)}، ${esc(s.city)} · كيحل من ${esc(s.open)} حتى ${esc(s.close)}</div>
+  <div class="mut" style="direction:ltr;text-align:right">saloni.ma/${esc(s.id)} · ${esc(s.phone)}</div></div></div>
+ </div></div>
+ <div class="wrap">
+  <h2>1. اختار الخدمة</h2>
+  ${s.services.map((x,i)=>`<button class="svc" data-svc="${i}" aria-pressed="${i===ui.svc}"><b>${esc(x.n)}</b><span class="pr">${x.p} درهم</span><span class="mut">${x.d} دقيقة</span></button>`).join('')}
+  <h2>2. اختار النهار</h2>
+  <div class="days">${days.map(d=>{const p=parse(d);return `<button class="day" data-day="${d}" aria-pressed="${d===ui.date}"><small>${dayName(d)}</small><b>${p.getDate()}</b><small>${isClosed(s,d)?'مسدود':MON[p.getMonth()]}</small></button>`}).join('')}</div>
+  <h2>3. اختار الساعة</h2>
+  ${isClosed(s,ui.date)?`<div class="card closed"><b>الصالون مسدود هاد النهار</b><br><span class="mut">اختار نهار آخر.</span></div>`:''}
+  <div class="slots">${isClosed(s,ui.date)?'':slots(s).map(t=>{const f=sv&&free(s,ui.date,t,sv.d);return `<button class="slot" data-time="${t}" ${f?'':'disabled'} aria-pressed="${t===ui.time}">${t}</button>`}).join('')}</div>
+  <p class="mut">الساعات المشطبة محجوزة ولا فاتت.</p>
+  <h2>4. المعلومات ديالك</h2>
+  <label for="bn">السمية</label><input class="inp" id="bn" autocomplete="name" value="${esc(st.me.name)}" placeholder="مثلاً: يوسف">
+  <label for="bp">رقم التليفون</label><input class="inp" id="bp" type="tel" inputmode="tel" dir="ltr" autocomplete="tel" value="${esc(st.me.phone)}" placeholder="06XXXXXXXX">
+  <div class="err" id="err">${esc(ui.err)}</div>
+ </div>
+ <div class="bar"><div class="wrap"><div class="sum">${sv?`<b>${esc(sv.n)} · ${sv.p} درهم</b><br>`:''}<span class="mut">${ui.time?longDate(ui.date)+' · '+ui.time:'اختار الساعة'}</span></div>
+ <button class="btn" id="book" ${ok?'':'disabled'}>أكّد الحجز</button></div></div>`;
+}
+
+function vMine(){
+ const t=today();
+ const list=st.bookings.filter(b=>!b.cancel&&b.date>=t).sort((a,b)=>(a.date+a.time).localeCompare(b.date+b.time));
+ return `<div class="wrap sec"><h1>حجوزاتي</h1><p class="mut">المواعيد الجاية ديالك.</p>
+ ${list.map(b=>{const s=salon(b.salon);return `<div class="card bk"><div class="tm">${esc(b.time)}</div><div><div class="nm">${esc(s?s.name:'')}</div><div class="mut">${longDate(b.date)} · ${esc(b.svc)} · ${b.price} درهم</div>${s&&isClosed(s,b.date)?`<div class="closed">سمح لينا، الصالون مسدود هاد النهار. عاود الحجز فنهار آخر.</div>`:''}</div>
+ <div class="acts"><button class="mini" data-open="${esc(b.salon)}">شوف الصالون</button><button class="mini" data-cancel="${esc(b.id)}">ألغي الموعد</button></div></div>`}).join('')||`<div class="empty"><svg><use href="#sc"/></svg><p>ما عندك حتى موعد دابا.</p><button class="btn" data-go="home">احجز موعد</button></div>`}
+ </div>`;
+}
+
+function vOwner(){
+ const s=salon(st.mine)||st.salons[0];st.mine=s.id;
+ if(!ui.odate)ui.odate=today();
+ const list=dayList(s,ui.odate);
+ const done=list.filter(b=>st.status[b.id]!=='no');
+ const total=done.reduce((a,b)=>a+b.price,0);
+ const freeN=slots(s).filter(t=>!busy(s,ui.odate).has(t)).length;
+ return `<div class="wrap sec">
+ <label for="mine">الصالون ديالي</label>
+ <select class="inp" id="mine">${st.salons.map(x=>`<option value="${esc(x.id)}" ${x.id===s.id?'selected':''}>${esc(x.name)}</option>`).join('')}</select>
+ <h2>الرابط ديال الحجز</h2>
+ <div class="link"><code>saloni.ma/${esc(s.id)}</code><button class="mini" id="copy">نسخ</button></div>
+ <p class="mut">حطّو فالإنستغرام والواتساب، والكليان كيحجز منو مباشرة.</p>
+ <div class="chips" style="margin-top:14px">${[0,1,2].map(i=>{const d=ymd(addDay(i));return `<button class="chip" data-od="${d}" aria-pressed="${d===ui.odate}">${longDate(d)}</button>`}).join('')}</div>
+ <button class="btn ${isClosed(s,ui.odate)?'':'ghost'}" id="toggleClose" style="width:100%;margin-top:12px">${isClosed(s,ui.odate)?'الصالون مسدود هاد النهار · حلّو من جديد':'سدّ الصالون هاد النهار'}</button>
+ ${isClosed(s,ui.odate)&&list.some(b=>!b.seed)?`<p class="closed card">وصل ميساج للكليان اللي حاجزين هاد النهار باش يبدلو الموعد.</p>`:''}
+ <div class="stats" style="margin-top:12px"><div class="st"><b>${list.length}</b><span>حجوزات</span></div><div class="st"><b>${total} د</b><span>المدخول المتوقع</span></div><div class="st"><b>${freeN}</b><span>أوقات خاوية</span></div></div>
+ <h2>المواعيد</h2>
+ ${list.map(b=>{const v=st.status[b.id]||'';return `<div class="card bk"><div class="tm">${esc(b.time)}</div><div><div class="nm">${esc(b.name)}</div><div class="mut">${esc(b.svc)} · ${b.dur} دقيقة${b.phone?` · <span dir="ltr">${esc(b.phone)}</span>`:''}</div></div><div class="pr">${b.price} د</div>
+ <div class="acts"><button class="mini y" data-st="${esc(b.id)}" data-v="ok" aria-pressed="${v==='ok'}">✓ جا</button><button class="mini n" data-st="${esc(b.id)}" data-v="no" aria-pressed="${v==='no'}">ما جاش</button></div></div>`}).join('')||`<div class="empty"><p>ما كاين حتى حجز فهاد النهار.</p></div>`}
+ <h2>الخدمات والأثمنة</h2>
+ ${s.services.map((x,i)=>`<div class="ed"><input class="inp" data-en="${i}" value="${esc(x.n)}" aria-label="سمية الخدمة"><input class="inp" data-ep="${i}" type="number" min="0" inputmode="numeric" value="${x.p}" aria-label="الثمن بالدرهم"><button class="x" data-del="${i}" aria-label="حيد الخدمة">×</button></div>`).join('')}
+ <button class="btn ghost" id="addsvc">+ زيد خدمة</button>
+ <h2>أوقات العمل</h2>
+ <div class="g2"><div><label for="op">كيحل</label><input class="inp" id="op" type="time" value="${esc(s.open)}"></div><div><label for="cl">كيسد</label><input class="inp" id="cl" type="time" value="${esc(s.close)}"></div></div>
+ <details class="card" style="margin-top:22px"><summary>+ سجّل صالون جديد</summary>
+  <label for="nn">سمية الصالون</label><input class="inp" id="nn" placeholder="مثلاً: صالون الأمل">
+  <div class="g2"><div><label for="nt">النوع</label><select class="inp" id="nt"><option value="m">رجال</option><option value="f">نساء</option><option value="mf">رجال ونساء</option></select></div>
+  <div><label for="nc">المدينة</label><input class="inp" id="nc" placeholder="أكادير"></div></div>
+  <div class="g2"><div><label for="na">الحومة</label><input class="inp" id="na" placeholder="تالبرجت"></div><div><label for="np">التليفون</label><input class="inp" id="np" type="tel" dir="ltr" placeholder="06XXXXXXXX"></div></div>
+  <div class="err" id="nerr"></div>
+  <button class="btn" id="create" style="margin-top:12px;width:100%">سجّل الصالون</button>
+ </details>
+ </div>`;
+}
+
+function render(){
+ const v=$('#view');
+ v.innerHTML=ui.tab==='salon'?vSalon():ui.tab==='mine'?vMine():ui.tab==='owner'?vOwner():vHome();
+ document.querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-current',b.dataset.tab===(ui.tab==='salon'?'home':ui.tab)?'page':'false'));
+}
+function go(tab){ui.tab=tab;ui.err='';render();scrollTo(0,0)}
+function openSalon(id){if(!salon(id))return;ui.salon=id;ui.svc=0;ui.date=today();ui.time=null;go('salon')}
+
+function sheet(b,s){
+ const msg=`السلام عليكم، حجزت عبر صالوني: ${b.svc} نهار ${longDate(b.date)} مع ${b.time}. السمية: ${b.name}`;
+ const wa='https://wa.me/212'+s.phone.replace(/^0/,'')+'?text='+encodeURIComponent(msg);
+ $('#pop').innerHTML=`<div class="sheet" id="sh"><div class="in"><svg style="width:56px;height:56px"><use href="#logo"/></svg>
+ <h1 style="margin-top:10px">تأكّد الحجز ديالك</h1><p>${esc(s.name)} · ${esc(b.svc)}<br><b>${longDate(b.date)} مع ${esc(b.time)}</b> · ${b.price} درهم</p>
+ <a class="wa" href="${esc(wa)}" target="_blank" rel="noopener">صيفط تأكيد للصالون فالواتساب</a>
+ <button class="btn ghost" id="shok" style="width:100%;margin-top:10px">صافي</button></div></div>`;
+}
+
+document.addEventListener('click',e=>{
+ const t=e.target.closest('button,[data-open]');if(!t)return;
+ const d=t.dataset;
+ if(d.tab)return go(d.tab);
+ if(d.go)return go(d.go);
+ if(d.open)return openSalon(d.open);
+ if(d.f){ui.f=d.f;return render()}
+ if(d.svc){ui.svc=+d.svc;ui.time=null;return render()}
+ if(d.day){ui.date=d.day;ui.time=null;return render()}
+ if(d.time){ui.time=d.time;return render()}
+ if(d.cancel){const b=st.bookings.find(x=>x.id===d.cancel);if(b){b.cancel=true;save();toast('تلغى الموعد')}return render()}
+ if(d.od){ui.odate=d.od;return render()}
+ if(d.st){st.status[d.st]=st.status[d.st]===d.v?'':d.v;save();return render()}
+ if(d.del){const s=salon(st.mine);if(s.services.length>1){s.services.splice(+d.del,1);save();render()}else toast('خاص تبقى خدمة وحدة على الأقل');return}
+ if(t.id==='toggleClose'){st.closed=st.closed||{};const a=st.closed[st.mine]=st.closed[st.mine]||[];const i=a.indexOf(ui.odate);if(i>=0){a.splice(i,1);toast('تحل الصالون من جديد')}else{a.push(ui.odate);toast('تسد الصالون هاد النهار')}save();return render()}
+ if(t.id==='addsvc'){salon(st.mine).services.push({n:'خدمة جديدة',p:50,d:30});save();return render()}
+ if(t.id==='copy'){const u='https://saloni.ma/'+st.mine;try{navigator.clipboard.writeText(u).then(()=>toast('تنسخ الرابط'),()=>toast(u))}catch(err){toast(u)}return}
+ if(t.id==='shok'){$('#pop').innerHTML='';return go('mine')}
+ if(t.id==='book'){
+  const s=salon(ui.salon),sv=s.services[ui.svc],name=$('#bn').value.trim(),ph=$('#bp').value.replace(/\s/g,'');
+  if(!name){ui.err='كتب السمية ديالك';return render()}
+  if(!/^0[5-7]\d{8}$/.test(ph)){ui.err='رقم التليفون خاصو 10 أرقام ويبدا بـ 06 ولا 07';st.me={name,phone:ph};return render()}
+  if(!free(s,ui.date,ui.time,sv.d)){ui.err='هاد الساعة تحجزات، اختار وحدة أخرى';ui.time=null;return render()}
+  const b={id:'b'+Date.now(),salon:s.id,date:ui.date,time:ui.time,name,phone:ph,svc:sv.n,price:sv.p,dur:sv.d,at:Date.now()};
+  st.bookings.push(b);st.me={name,phone:ph};save();ui.err='';ui.time=null;render();sheet(b,s);return
+ }
+ if(t.id==='create'){
+  const n=$('#nn').value.trim(),c=$('#nc').value.trim(),a=$('#na').value.trim(),p=$('#np').value.replace(/\s/g,''),ty=$('#nt').value;
+  if(!n||!c||!/^0[5-7]\d{8}$/.test(p)){$('#nerr').textContent='عمّر السمية والمدينة ورقم تليفون صحيح';return}
+  let id=(n.normalize('NFKD').replace(/[^a-zA-Z0-9]+/g,'-').replace(/^-|-$/g,'').toLowerCase())||'salon';
+  let base=id,i=2;while(salon(id))id=base+'-'+i++;
+  const sv=ty==='f'?[{n:'براشينغ',p:60,d:30},{n:'قص الشعر',p:80,d:60}]:[{n:'حلاقة',p:40,d:30},{n:'لحية',p:20,d:30}];
+  st.salons.push({id,name:n,type:ty,city:c,area:a||c,phone:p,open:'10:00',close:'20:00',color:['#4a2a6e','#c2405a','#2f5d7c','#b4672e'][st.salons.length%4],services:sv});
+  st.mine=id;save();toast('تسجّل الصالون');return render()
+ }
+});
+document.addEventListener('input',e=>{
+ const t=e.target;
+ if(t.id==='q'){ui.q=t.value;const pos=t.selectionStart;render();const q=$('#q');q.focus();try{q.setSelectionRange(pos,pos)}catch(err){}return}
+ const s=salon(st.mine);
+ if(t.dataset.en!==undefined){s.services[+t.dataset.en].n=t.value;save()}
+ if(t.dataset.ep!==undefined){s.services[+t.dataset.ep].p=Math.max(0,+t.value||0);save()}
+});
+document.addEventListener('change',e=>{
+ const t=e.target;
+ if(t.id==='city'){ui.city=t.value;render()}
+ if(t.id==='mine'){st.mine=t.value;save();render()}
+ if(t.dataset.ep!==undefined)render();
+ if(t.id==='op'||t.id==='cl'){const s=salon(st.mine);if(t.value){s[t.id==='op'?'open':'close']=t.value;save();render()}}
+});
+const fromHash=()=>{const h=location.hash.slice(1);if(h&&salon(h))openSalon(h)};
+addEventListener('hashchange',fromHash);
+render();fromHash();
+}
+</script>
+</body>
+</html>
