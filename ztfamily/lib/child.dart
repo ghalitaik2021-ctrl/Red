@@ -7,7 +7,7 @@ import 'main.dart';
 
 /// Steps to protect the child's phone (permissions), then start the guard.
 class ChildSetup extends StatefulWidget {
-  const ChildSetup({super.key});
+  ChildSetup({super.key});
 
   @override
   State<ChildSetup> createState() => _ChildSetupState();
@@ -43,7 +43,7 @@ class _ChildSetupState extends State<ChildSetup> with WidgetsBindingObserver {
 
   Future<void> _do(String method) async {
     await Guard.call(method);
-    await Future.delayed(const Duration(milliseconds: 400));
+    await Future.delayed(Duration(milliseconds: 400));
     await _refresh();
   }
 
@@ -59,7 +59,7 @@ class _ChildSetupState extends State<ChildSetup> with WidgetsBindingObserver {
       await Guard.call('saveChild', {'id': id, 'code': code});
       await Guard.call('start');
       if (!mounted) return;
-      Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => const ChildHome()));
+      Navigator.of(context).pushReplacement(MaterialPageRoute(builder: (_) => ChildHome()));
     } catch (e) {
       setState(() => _error = e.toString());
     } finally {
@@ -76,57 +76,57 @@ class _ChildSetupState extends State<ChildSetup> with WidgetsBindingObserver {
             leading: CircleAvatar(
               backgroundColor: ok ? Colors.green : brand,
               foregroundColor: Colors.white,
-              child: ok ? const Icon(Icons.check) : Text('$n'),
+              child: ok ? Icon(Icons.check) : Text('$n'),
             ),
-            title: Text(title, style: const TextStyle(fontWeight: FontWeight.bold)),
+            title: Text(title, style: TextStyle(fontWeight: FontWeight.bold)),
             subtitle: Text(sub),
-            trailing: ok ? null : FilledButton(onPressed: () => _do(method), child: const Text('سماح')),
+            trailing: ok ? null : FilledButton(onPressed: () => _do(method), child: Text(tr('سماح'))),
           ),
         );
 
     return Scaffold(
-      appBar: AppBar(title: const Text('حماية تليفون الولد')),
-      body: ListView(padding: const EdgeInsets.all(16), children: [
-        const Text('عطي هاد الأذونات باش تخدم الحماية مزيان:', style: TextStyle(fontSize: 16)),
-        const SizedBox(height: 12),
-        step(1, 'الإشعارات', 'باش تبان حالة الحماية فوق', _s['notifOk'] == true, 'requestNotif'),
-        step(2, 'فلترة الأنترنيت (VPN)', 'كتحجب المواقع الإباحية وكتقطع الأنترنيت فالوقت', vpnOk, 'requestVpn'),
-        step(3, 'منع حذف التطبيق', 'الولد ما يقدرش يمسح التطبيق', adminOk, 'requestAdmin'),
-        step(4, 'البطارية', 'باش ما يطفيش التليفون الحماية', _s['batteryOk'] == true, 'requestBattery'),
-        const SizedBox(height: 8),
+      appBar: AppBar(title: Text(tr('حماية تليفون الولد')), actions: [LangButton()]),
+      body: ListView(padding: EdgeInsets.all(16), children: [
+        Text(tr('عطي هاد الأذونات باش تخدم الحماية مزيان:'), style: TextStyle(fontSize: 16)),
+        SizedBox(height: 12),
+        step(1, tr('الإشعارات'), tr('باش تبان حالة الحماية فوق'), _s['notifOk'] == true, 'requestNotif'),
+        step(2, tr('فلترة الأنترنيت (VPN)'), tr('كتحجب المواقع الإباحية وكتقطع الأنترنيت فالوقت'), vpnOk, 'requestVpn'),
+        step(3, tr('منع حذف التطبيق'), tr('الولد ما يقدرش يمسح التطبيق'), adminOk, 'requestAdmin'),
+        step(4, tr('البطارية'), tr('باش ما يطفيش التليفون الحماية'), _s['batteryOk'] == true, 'requestBattery'),
+        SizedBox(height: 8),
         Card(
           color: Colors.amber.shade50,
           child: ListTile(
-            leading: const Icon(Icons.lightbulb_outline),
-            title: const Text('نصيحة (اختياري ولكن مزيانة)'),
-            subtitle: const Text(
-                'فإعدادات VPN، ورك على ⚙️ حدا ZT Family وشعل «VPN دائما شغال» و«حظر الاتصالات بدون VPN».'),
-            trailing: TextButton(onPressed: () => _do('openVpnSettings'), child: const Text('حل')),
+            leading: Icon(Icons.lightbulb_outline),
+            title: Text(tr('نصيحة (اختياري ولكن مزيانة)')),
+            subtitle: Text(
+                tr('فإعدادات VPN، ورك على ⚙️ حدا ZT Family وشعل «VPN دائما شغال» و«حظر الاتصالات بدون VPN».')),
+            trailing: TextButton(onPressed: () => _do('openVpnSettings'), child: Text(tr('حل'))),
           ),
         ),
-        const SizedBox(height: 16),
+        SizedBox(height: 16),
         if (_error != null)
           Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Text(_error!, style: const TextStyle(color: Colors.red)),
+            padding: EdgeInsets.only(bottom: 12),
+            child: Text(_error!, style: TextStyle(color: Colors.red)),
           ),
         FilledButton.icon(
-          style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(56)),
+          style: FilledButton.styleFrom(minimumSize: Size.fromHeight(56)),
           onPressed: (vpnOk && adminOk && !_busy) ? _start : null,
           icon: _busy
-              ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
-              : const Icon(Icons.shield),
-          label: const Text('شعل الحماية', style: TextStyle(fontSize: 18)),
+              ? SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2))
+              : Icon(Icons.shield),
+          label: Text(tr('شعل الحماية'), style: TextStyle(fontSize: 18)),
         ),
-        const SizedBox(height: 8),
+        SizedBox(height: 8),
         TextButton(
           onPressed: () async {
             await Guard.call('setRole', {'role': ''});
             if (!context.mounted) return;
             Navigator.of(context).pushAndRemoveUntil(
-                MaterialPageRoute(builder: (_) => const RootScreen()), (_) => false);
+                MaterialPageRoute(builder: (_) => RootScreen()), (_) => false);
           },
-          child: const Text('رجوع'),
+          child: Text(tr('رجوع')),
         ),
       ]),
     );
@@ -135,7 +135,7 @@ class _ChildSetupState extends State<ChildSetup> with WidgetsBindingObserver {
 
 /// What the child sees once protected: pairing code, then status.
 class ChildHome extends StatefulWidget {
-  const ChildHome({super.key});
+  ChildHome({super.key});
 
   @override
   State<ChildHome> createState() => _ChildHomeState();
@@ -151,7 +151,7 @@ class _ChildHomeState extends State<ChildHome> {
     Guard.call('start');
     Guard.call('sync');
     _refresh();
-    _timer = Timer.periodic(const Duration(seconds: 3), (_) => _refresh());
+    _timer = Timer.periodic(Duration(seconds: 3), (_) => _refresh());
   }
 
   @override
@@ -184,23 +184,23 @@ class _ChildHomeState extends State<ChildHome> {
       final ok = await showDialog<bool>(
         context: context,
         builder: (c) => AlertDialog(
-          title: const Text('الرمز السري ديال الوالدين'),
+          title: Text(tr('الرمز السري ديال الوالدين')),
           content: TextField(
             controller: ctrl,
             obscureText: true,
             keyboardType: TextInputType.number,
             autofocus: true,
-            decoration: const InputDecoration(hintText: '••••'),
+            decoration: InputDecoration(hintText: '••••'),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('إلغاء')),
-            FilledButton(onPressed: () => Navigator.pop(c, ctrl.text == pin), child: const Text('دخول')),
+            TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('إلغاء'))),
+            FilledButton(onPressed: () => Navigator.pop(c, ctrl.text == pin), child: Text(tr('دخول'))),
           ],
         ),
       );
       if (ok != true) {
         if (ok == false && mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('الرمز غالط')));
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tr('الرمز غالط'))));
         }
         return;
       }
@@ -209,14 +209,14 @@ class _ChildHomeState extends State<ChildHome> {
     final stop = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('توقيف الحماية'),
-        content: const Text('واش بغيتي توقف الحماية وتمسح الربط مع تليفون الوالدين؟ من بعد تقدر تمسح التطبيق.'),
+        title: Text(tr('توقيف الحماية')),
+        content: Text(tr('واش بغيتي توقف الحماية وتمسح الربط مع تليفون الوالدين؟ من بعد تقدر تمسح التطبيق.')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('لا')),
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('لا'))),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: Colors.red),
             onPressed: () => Navigator.pop(c, true),
-            child: const Text('وقف الحماية'),
+            child: Text(tr('وقف الحماية')),
           ),
         ],
       ),
@@ -227,7 +227,7 @@ class _ChildHomeState extends State<ChildHome> {
     await Guard.call('reset');
     if (!mounted) return;
     Navigator.of(context)
-        .pushAndRemoveUntil(MaterialPageRoute(builder: (_) => const RootScreen()), (_) => false);
+        .pushAndRemoveUntil(MaterialPageRoute(builder: (_) => RootScreen()), (_) => false);
   }
 
   @override
@@ -243,19 +243,20 @@ class _ChildHomeState extends State<ChildHome> {
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('ZT Family'),
+        title: Text('ZT Family'),
         actions: [
-          IconButton(onPressed: _parentMenu, icon: const Icon(Icons.lock_person), tooltip: 'الوالدين'),
+          IconButton(onPressed: _parentMenu, icon: Icon(Icons.lock_person), tooltip: tr('الوالدين')),
+          LangButton(),
         ],
       ),
-      body: ListView(padding: const EdgeInsets.all(20), children: [
+      body: ListView(padding: EdgeInsets.all(20), children: [
         if (!vpnOk || !adminOk)
           Card(
             color: Colors.red.shade50,
             child: ListTile(
-              leading: const Icon(Icons.warning, color: Colors.red),
-              title: const Text('الحماية ناقصة'),
-              subtitle: Text(!vpnOk ? 'الفلترة (VPN) طافية' : 'صلاحية منع الحذف طافية'),
+              leading: Icon(Icons.warning, color: Colors.red),
+              title: Text(tr('الحماية ناقصة')),
+              subtitle: Text(!vpnOk ? tr('الفلترة (VPN) طافية') : tr('صلاحية منع الحذف طافية')),
               trailing: FilledButton(
                 onPressed: () async {
                   if (!vpnOk) {
@@ -266,40 +267,40 @@ class _ChildHomeState extends State<ChildHome> {
                   }
                   _refresh();
                 },
-                child: const Text('صلح'),
+                child: Text(tr('صلح')),
               ),
             ),
           ),
         if (!paired) ...[
-          const SizedBox(height: 16),
-          const Text('دخل هاد الرمز فتطبيق الوالدين:',
+          SizedBox(height: 16),
+          Text(tr('دخل هاد الرمز فتطبيق الوالدين:'),
               textAlign: TextAlign.center, style: TextStyle(fontSize: 18)),
-          const SizedBox(height: 16),
+          SizedBox(height: 16),
           Directionality(
             textDirection: TextDirection.ltr,
             child: Text(code.isEmpty ? '------' : code,
                 textAlign: TextAlign.center,
-                style: const TextStyle(fontSize: 52, fontWeight: FontWeight.bold, letterSpacing: 8)),
+                style: TextStyle(fontSize: 52, fontWeight: FontWeight.bold, letterSpacing: 8)),
           ),
-          const SizedBox(height: 8),
-          const Text('الرمز صالح 30 دقيقة', textAlign: TextAlign.center),
-          TextButton.icon(onPressed: _newCode, icon: const Icon(Icons.refresh), label: const Text('رمز جديد')),
+          SizedBox(height: 8),
+          Text(tr('الرمز صالح 30 دقيقة'), textAlign: TextAlign.center),
+          TextButton.icon(onPressed: _newCode, icon: Icon(Icons.refresh), label: Text(tr('رمز جديد'))),
         ] else ...[
-          const SizedBox(height: 24),
+          SizedBox(height: 24),
           Icon(locked ? Icons.wifi_off : Icons.verified_user,
               size: 96, color: locked ? Colors.red : Colors.green),
-          const SizedBox(height: 12),
-          Text(locked ? 'الأنترنيت مقطوع' : 'التليفون محمي',
+          SizedBox(height: 12),
+          Text(locked ? tr('الأنترنيت مقطوع') : tr('التليفون محمي'),
               textAlign: TextAlign.center,
-              style: const TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
+              style: TextStyle(fontSize: 26, fontWeight: FontWeight.bold)),
           if (locked && reason.isNotEmpty)
-            Text(reason, textAlign: TextAlign.center, style: const TextStyle(fontSize: 18)),
-          const SizedBox(height: 24),
+            Text(tr(reason), textAlign: TextAlign.center, style: TextStyle(fontSize: 18)),
+          SizedBox(height: 24),
           Card(
             child: ListTile(
-              leading: const Icon(Icons.timer),
-              title: const Text('الاستعمال اليوم'),
-              subtitle: Text(limit > 0 ? '${duration(used)} من ${duration(limit)}' : duration(used)),
+              leading: Icon(Icons.timer),
+              title: Text(tr('الاستعمال اليوم')),
+              subtitle: Text(limit > 0 ? tr('{0} من {1}', [duration(used), duration(limit)]) : duration(used)),
             ),
           ),
         ],

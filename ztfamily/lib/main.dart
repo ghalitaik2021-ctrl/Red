@@ -7,22 +7,40 @@ import 'parent.dart';
 
 const brand = Color(0xFF1B5E4B);
 
-void main() {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const ZtFamilyApp());
+  await loadLang();
+  runApp(ZtFamilyApp());
 }
 
-class ZtFamilyApp extends StatelessWidget {
-  const ZtFamilyApp({super.key});
+/// Small "عربي / Français" switch used in the app bars.
+class LangButton extends StatelessWidget {
+  LangButton({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return MaterialApp(
+    return TextButton.icon(
+      onPressed: () => setLang(lang.value == 'ar' ? 'fr' : 'ar'),
+      icon: Icon(Icons.translate),
+      label: Text(lang.value == 'ar' ? 'Français' : 'عربي'),
+    );
+  }
+}
+
+class ZtFamilyApp extends StatelessWidget {
+  ZtFamilyApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ValueListenableBuilder<String>(
+      valueListenable: lang,
+      builder: (context, l, _) => MaterialApp(
+      key: ValueKey(l),
       title: 'ZT Family',
       debugShowCheckedModeBanner: false,
-      locale: const Locale('ar'),
-      supportedLocales: const [Locale('ar'), Locale('fr'), Locale('en')],
-      localizationsDelegates: const [
+      locale: Locale(l),
+      supportedLocales: [Locale('ar'), Locale('fr'), Locale('en')],
+      localizationsDelegates: [
         GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,
@@ -31,14 +49,15 @@ class ZtFamilyApp extends StatelessWidget {
         colorScheme: ColorScheme.fromSeed(seedColor: brand),
         useMaterial3: true,
       ),
-      home: const RootScreen(),
+      home: RootScreen(),
+    ),
     );
   }
 }
 
 /// Opens the right screen depending on what this phone is (parent / child).
 class RootScreen extends StatefulWidget {
-  const RootScreen({super.key});
+  RootScreen({super.key});
 
   @override
   State<RootScreen> createState() => _RootScreenState();
@@ -61,13 +80,13 @@ class _RootScreenState extends State<RootScreen> {
   @override
   Widget build(BuildContext context) {
     final s = _state;
-    if (s == null) return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    if (s == null) return Scaffold(body: Center(child: CircularProgressIndicator()));
     final role = s['role'] as String? ?? '';
-    if (role == 'parent') return const ParentHome();
+    if (role == 'parent') return ParentHome();
     if (role == 'child') {
       return (s['enabled'] == true && (s['childId'] as String? ?? '').isNotEmpty)
-          ? const ChildHome()
-          : const ChildSetup();
+          ? ChildHome()
+          : ChildSetup();
     }
     return RoleScreen(onChosen: _load);
   }
@@ -75,7 +94,7 @@ class _RootScreenState extends State<RootScreen> {
 
 class RoleScreen extends StatelessWidget {
   final VoidCallback onChosen;
-  const RoleScreen({super.key, required this.onChosen});
+  RoleScreen({super.key, required this.onChosen});
 
   @override
   Widget build(BuildContext context) {
@@ -87,14 +106,14 @@ class RoleScreen extends StatelessWidget {
               onChosen();
             },
             child: Padding(
-              padding: const EdgeInsets.all(20),
+              padding: EdgeInsets.all(20),
               child: Row(children: [
                 Icon(icon, size: 48, color: brand),
-                const SizedBox(width: 16),
+                SizedBox(width: 16),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(title, style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
-                    const SizedBox(height: 4),
+                    Text(title, style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold)),
+                    SizedBox(height: 4),
                     Text(sub),
                   ]),
                 ),
@@ -105,19 +124,19 @@ class RoleScreen extends StatelessWidget {
 
     return Scaffold(
       body: SafeArea(
-        child: ListView(padding: const EdgeInsets.all(20), children: [
-          const SizedBox(height: 24),
+        child: ListView(padding: EdgeInsets.all(20), children: [
+          Align(alignment: AlignmentDirectional.centerEnd, child: LangButton()),
           Image.asset('assets/icon.png', height: 96),
-          const SizedBox(height: 16),
-          const Text('ZT Family',
+          SizedBox(height: 16),
+          Text('ZT Family',
               textAlign: TextAlign.center,
               style: TextStyle(fontSize: 28, fontWeight: FontWeight.bold)),
-          const SizedBox(height: 8),
-          const Text('هاد التليفون ديال شكون؟', textAlign: TextAlign.center, style: TextStyle(fontSize: 18)),
-          const SizedBox(height: 24),
-          card(Icons.family_restroom, 'الأب ولا الأم', 'كتحكم من هنا فتليفون الولد', 'parent'),
-          const SizedBox(height: 12),
-          card(Icons.child_care, 'الولد', 'هاد التليفون غيكون محمي ومراقب', 'child'),
+          SizedBox(height: 8),
+          Text(tr('هاد التليفون ديال شكون؟'), textAlign: TextAlign.center, style: TextStyle(fontSize: 18)),
+          SizedBox(height: 24),
+          card(Icons.family_restroom, tr('الأب ولا الأم'), tr('كتحكم من هنا فتليفون الولد'), 'parent'),
+          SizedBox(height: 12),
+          card(Icons.child_care, tr('الولد'), tr('هاد التليفون غيكون محمي ومراقب'), 'child'),
         ]),
       ),
     );

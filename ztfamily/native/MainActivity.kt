@@ -48,6 +48,11 @@ class MainActivity : FlutterActivity() {
                             )
                         )
                     }
+                    "setLang" -> {
+                        p.edit().putString("lang", call.argument<String>("lang") ?: "ar").apply()
+                        if (p.getBoolean("enabled", false)) GuardService.sendAction(this, GuardService.ACTION_SYNC)
+                        result.success(true)
+                    }
                     "setRole" -> {
                         p.edit().putString("role", call.argument<String>("role") ?: "").apply()
                         result.success(true)
@@ -76,7 +81,11 @@ class MainActivity : FlutterActivity() {
                                 )
                                 .putExtra(
                                     DevicePolicyManager.EXTRA_ADD_EXPLANATION,
-                                    "باش ما يقدرش الولد يمسح التطبيق بلا علم الوالدين."
+                                    GuardService.tr(
+                                        this,
+                                        "باش ما يقدرش الولد يمسح التطبيق بلا علم الوالدين.",
+                                        "Pour que l’enfant ne puisse pas supprimer l’application sans les parents."
+                                    )
                                 )
                             launch(i, 2, result)
                         }

@@ -34,7 +34,7 @@ class ChildStore {
 
 /// Parent's phone: list of children.
 class ParentHome extends StatefulWidget {
-  const ParentHome({super.key});
+  ParentHome({super.key});
 
   @override
   State<ParentHome> createState() => _ParentHomeState();
@@ -49,7 +49,7 @@ class _ParentHomeState extends State<ParentHome> {
   void initState() {
     super.initState();
     _load();
-    _timer = Timer.periodic(const Duration(seconds: 15), (_) => _fetchAll());
+    _timer = Timer.periodic(Duration(seconds: 15), (_) => _fetchAll());
   }
 
   @override
@@ -84,39 +84,39 @@ class _ParentHomeState extends State<ParentHome> {
       context: context,
       builder: (c) => StatefulBuilder(
         builder: (c, setD) => AlertDialog(
-          title: const Text('زيد ولد'),
+          title: Text(tr('زيد ولد')),
           content: SingleChildScrollView(
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              const Text('فتح ZT Family فتليفون الولد، اختار «الولد» وشعل الحماية، غيبان ليك رمز ديال 6 أرقام.'),
-              const SizedBox(height: 12),
-              TextField(controller: name, decoration: const InputDecoration(labelText: 'سمية الولد')),
+              Text(tr('فتح ZT Family فتليفون الولد، اختار «الولد» وشعل الحماية، غيبان ليك رمز ديال 6 أرقام.')),
+              SizedBox(height: 12),
+              TextField(controller: name, decoration: InputDecoration(labelText: tr('سمية الولد'))),
               TextField(
                 controller: code,
                 keyboardType: TextInputType.number,
                 maxLength: 6,
-                decoration: const InputDecoration(labelText: 'الرمز (6 أرقام)'),
+                decoration: InputDecoration(labelText: tr('الرمز (6 أرقام)')),
               ),
               TextField(
                 controller: pin,
                 keyboardType: TextInputType.number,
                 maxLength: 6,
                 obscureText: true,
-                decoration: const InputDecoration(
-                    labelText: 'رمز سري ديالك',
-                    helperText: 'باش ما يقدرش الولد يوقف الحماية بلاه',
+                decoration: InputDecoration(
+                    labelText: tr('رمز سري ديالك'),
+                    helperText: tr('باش ما يقدرش الولد يوقف الحماية بلاه'),
                     helperMaxLines: 2),
               ),
-              if (error != null) Text(error!, style: const TextStyle(color: Colors.red)),
+              if (error != null) Text(error!, style: TextStyle(color: Colors.red)),
             ]),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(c), child: const Text('إلغاء')),
+            TextButton(onPressed: () => Navigator.pop(c), child: Text(tr('إلغاء'))),
             FilledButton(
               onPressed: busy
                   ? null
                   : () async {
                       if (code.text.trim().length != 6 || pin.text.trim().length < 4) {
-                        setD(() => error = 'دخل الرمز ديال 6 أرقام ورمز سري فيه 4 أرقام على الأقل');
+                        setD(() => error = tr('دخل الرمز ديال 6 أرقام ورمز سري فيه 4 أرقام على الأقل'));
                         return;
                       }
                       setD(() {
@@ -128,7 +128,7 @@ class _ParentHomeState extends State<ParentHome> {
                         if (id == null || id.isEmpty || id == 'null') {
                           setD(() {
                             busy = false;
-                            error = 'الرمز غالط ولا سالا الوقت ديالو';
+                            error = tr('الرمز غالط ولا سالا الوقت ديالو');
                           });
                           return;
                         }
@@ -140,7 +140,7 @@ class _ParentHomeState extends State<ParentHome> {
                         });
                       }
                     },
-              child: const Text('ربط'),
+              child: Text(tr('ربط')),
             ),
           ],
         ),
@@ -158,38 +158,39 @@ class _ParentHomeState extends State<ParentHome> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('ولادي'),
+        title: Text(tr('ولادي')),
         actions: [
+          LangButton(),
           PopupMenuButton<String>(
             onSelected: (v) async {
               if (v == 'role') {
                 await Guard.call('setRole', {'role': ''});
                 if (!context.mounted) return;
                 Navigator.of(context).pushAndRemoveUntil(
-                    MaterialPageRoute(builder: (_) => const RootScreen()), (_) => false);
+                    MaterialPageRoute(builder: (_) => RootScreen()), (_) => false);
               }
             },
-            itemBuilder: (_) => const [PopupMenuItem(value: 'role', child: Text('بدل نوع التليفون'))],
+            itemBuilder: (_) => [PopupMenuItem(value: 'role', child: Text(tr('بدل نوع التليفون')))],
           ),
         ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _add,
-        icon: const Icon(Icons.person_add),
-        label: const Text('زيد ولد'),
+        icon: Icon(Icons.person_add),
+        label: Text(tr('زيد ولد')),
       ),
       body: _children.isEmpty
-          ? const Center(
+          ? Center(
               child: Padding(
                 padding: EdgeInsets.all(32),
-                child: Text('ما زال ما زدتي حتى ولد.\nورك على «زيد ولد» لتحت.',
+                child: Text(tr('ما زال ما زدتي حتى ولد.\nورك على «زيد ولد» لتحت.'),
                     textAlign: TextAlign.center, style: TextStyle(fontSize: 18)),
               ),
             )
           : RefreshIndicator(
               onRefresh: _fetchAll,
               child: ListView(
-                padding: const EdgeInsets.fromLTRB(12, 12, 12, 96),
+                padding: EdgeInsets.fromLTRB(12, 12, 12, 96),
                 children: _children.map((c) {
                   final i = _info[c.id];
                   final online = i?['online'] == true;
@@ -197,23 +198,23 @@ class _ParentHomeState extends State<ParentHome> {
                   final ok = i?['protection_ok'] != false;
                   return Card(
                     child: ListTile(
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                      contentPadding: EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                       leading: CircleAvatar(
                         backgroundColor: !ok ? Colors.red : (locked ? Colors.orange : Colors.green),
                         foregroundColor: Colors.white,
                         child: Icon(!ok ? Icons.warning : (locked ? Icons.wifi_off : Icons.wifi)),
                       ),
-                      title: Text(c.name.isEmpty ? 'الولد' : c.name,
-                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                      title: Text(c.name.isEmpty ? tr('الولد') : c.name,
+                          style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                       subtitle: Text(i == null
                           ? '...'
                           : [
-                              online ? 'متصل' : 'غير متصل',
-                              locked ? 'الأنترنيت مقطوع' : 'الأنترنيت خدام',
-                              'اليوم: ${duration((i['used_today'] as num?)?.toInt() ?? 0)}',
-                              if (!ok) '⚠️ الحماية ناقصة',
+                              online ? tr('متصل') : tr('غير متصل'),
+                              locked ? tr('الأنترنيت مقطوع') : tr('الأنترنيت خدام'),
+                              tr('اليوم: {0}', [duration((i['used_today'] as num?)?.toInt() ?? 0)]),
+                              if (!ok) tr('⚠️ الحماية ناقصة'),
                             ].join(' • ')),
-                      trailing: const Icon(Icons.chevron_left),
+                      trailing: Icon(Icons.chevron_right),
                       onTap: () async {
                         await Navigator.of(context)
                             .push(MaterialPageRoute(builder: (_) => ChildDetail(child: c)));
@@ -233,7 +234,7 @@ class _ParentHomeState extends State<ParentHome> {
 /// Parent controls for one child.
 class ChildDetail extends StatefulWidget {
   final ChildRef child;
-  const ChildDetail({super.key, required this.child});
+  ChildDetail({super.key, required this.child});
 
   @override
   State<ChildDetail> createState() => _ChildDetailState();
@@ -250,7 +251,7 @@ class _ChildDetailState extends State<ChildDetail> {
   void initState() {
     super.initState();
     _fetch();
-    _timer = Timer.periodic(const Duration(seconds: 10), (_) => _fetch());
+    _timer = Timer.periodic(Duration(seconds: 10), (_) => _fetch());
   }
 
   @override
@@ -301,7 +302,7 @@ class _ChildDetailState extends State<ChildDetail> {
     final pin = await showDialog<String>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('رمز سري جديد'),
+        title: Text(tr('رمز سري جديد')),
         content: TextField(
           controller: ctrl,
           keyboardType: TextInputType.number,
@@ -310,12 +311,12 @@ class _ChildDetailState extends State<ChildDetail> {
           autofocus: true,
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c), child: const Text('إلغاء')),
-          FilledButton(onPressed: () => Navigator.pop(c, ctrl.text.trim()), child: const Text('حفظ')),
+          TextButton(onPressed: () => Navigator.pop(c), child: Text(tr('إلغاء'))),
+          FilledButton(onPressed: () => Navigator.pop(c, ctrl.text.trim()), child: Text(tr('حفظ'))),
         ],
       ),
     );
-    if (pin != null && pin.length >= 4) _set({'pin': pin}, 'تبدل الرمز السري');
+    if (pin != null && pin.length >= 4) _set({'pin': pin}, tr('تبدل الرمز السري'));
   }
 
   Future<void> _rename() async {
@@ -323,11 +324,11 @@ class _ChildDetailState extends State<ChildDetail> {
     final name = await showDialog<String>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('سمية الولد'),
+        title: Text(tr('سمية الولد')),
         content: TextField(controller: ctrl, autofocus: true),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c), child: const Text('إلغاء')),
-          FilledButton(onPressed: () => Navigator.pop(c, ctrl.text.trim()), child: const Text('حفظ')),
+          TextButton(onPressed: () => Navigator.pop(c), child: Text(tr('إلغاء'))),
+          FilledButton(onPressed: () => Navigator.pop(c, ctrl.text.trim()), child: Text(tr('حفظ'))),
         ],
       ),
     );
@@ -345,14 +346,14 @@ class _ChildDetailState extends State<ChildDetail> {
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
-        title: const Text('حيد هاد الولد'),
-        content: const Text('غادي تحيد الربط وتتوقف القواعد. باش تحيد التطبيق من تليفونو، دخل الرمز السري فيه ووقف الحماية.'),
+        title: Text(tr('حيد هاد الولد')),
+        content: Text(tr('غادي تحيد الربط وتتوقف القواعد. باش تحيد التطبيق من تليفونو، دخل الرمز السري فيه ووقف الحماية.')),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c, false), child: const Text('لا')),
+          TextButton(onPressed: () => Navigator.pop(c, false), child: Text(tr('لا'))),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: Colors.red),
             onPressed: () => Navigator.pop(c, true),
-            child: const Text('حيد'),
+            child: Text(tr('حيد')),
           ),
         ],
       ),
@@ -372,7 +373,7 @@ class _ChildDetailState extends State<ChildDetail> {
     final d = _d;
     return Scaffold(
       appBar: AppBar(
-        title: Text(widget.child.name.isEmpty ? 'الولد' : widget.child.name),
+        title: Text(widget.child.name.isEmpty ? tr('الولد') : widget.child.name),
         actions: [
           PopupMenuButton<String>(
             onSelected: (v) {
@@ -380,16 +381,16 @@ class _ChildDetailState extends State<ChildDetail> {
               if (v == 'pin') _changePin();
               if (v == 'delete') _delete();
             },
-            itemBuilder: (_) => const [
-              PopupMenuItem(value: 'name', child: Text('بدل السمية')),
-              PopupMenuItem(value: 'pin', child: Text('بدل الرمز السري')),
-              PopupMenuItem(value: 'delete', child: Text('حيد هاد الولد')),
+            itemBuilder: (_) => [
+              PopupMenuItem(value: 'name', child: Text(tr('بدل السمية'))),
+              PopupMenuItem(value: 'pin', child: Text(tr('بدل الرمز السري'))),
+              PopupMenuItem(value: 'delete', child: Text(tr('حيد هاد الولد'))),
             ],
           ),
         ],
       ),
       body: d == null
-          ? const Center(child: CircularProgressIndicator())
+          ? Center(child: CircularProgressIndicator())
           : RefreshIndicator(onRefresh: _fetch, child: _body(d)),
     );
   }
@@ -413,39 +414,39 @@ class _ChildDetailState extends State<ChildDetail> {
 
     const limits = [0, 30, 60, 90, 120, 180, 240, 300];
 
-    return ListView(padding: const EdgeInsets.all(16), children: [
+    return ListView(padding: EdgeInsets.all(16), children: [
       if (!ok)
         Card(
           color: Colors.red.shade50,
           child: ListTile(
-            leading: const Icon(Icons.warning, color: Colors.red, size: 36),
-            title: const Text('⚠️ الحماية ناقصة فتليفون الولد',
+            leading: Icon(Icons.warning, color: Colors.red, size: 36),
+            title: Text(tr('⚠️ الحماية ناقصة فتليفون الولد'),
                 style: TextStyle(fontWeight: FontWeight.bold)),
-            subtitle: Text(note.isEmpty ? 'شي حاجة طافية' : note),
+            subtitle: Text(note.isEmpty ? tr('شي حاجة طافية') : trNote(note)),
           ),
         ),
       Card(
         child: Padding(
-          padding: const EdgeInsets.all(16),
+          padding: EdgeInsets.all(16),
           child: Column(children: [
             Icon(locked ? Icons.wifi_off : Icons.wifi, size: 56, color: locked ? Colors.red : Colors.green),
-            const SizedBox(height: 8),
-            Text(locked ? 'الأنترنيت مقطوع' : 'الأنترنيت خدام',
-                style: const TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
-            if (locked && reason.isNotEmpty) Text(reason),
-            if (extraLeft > 0) Text('وقت زايد باقي: ${duration(extraLeft)}'),
-            const SizedBox(height: 4),
+            SizedBox(height: 8),
+            Text(locked ? tr('الأنترنيت مقطوع') : tr('الأنترنيت خدام'),
+                style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold)),
+            if (locked && reason.isNotEmpty) Text(tr(reason)),
+            if (extraLeft > 0) Text(tr('وقت زايد باقي: {0}', [duration(extraLeft)])),
+            SizedBox(height: 4),
             Text(
               online
-                  ? 'التليفون متصل دابا'
+                  ? tr('التليفون متصل دابا')
                   : (lastSeen == null
-                      ? 'التليفون ما زال ما تصلش'
-                      : 'آخر اتصال: ${hhmm(lastSeen.hour * 60 + lastSeen.minute)} (${lastSeen.day}/${lastSeen.month})'),
+                      ? tr('التليفون ما زال ما تصلش')
+                      : tr('آخر اتصال: {0}', ['${hhmm(lastSeen.hour * 60 + lastSeen.minute)} (${lastSeen.day}/${lastSeen.month})'])),
               style: TextStyle(color: online ? Colors.green.shade700 : Colors.grey.shade700),
             ),
-            const SizedBox(height: 4),
-            Text('الاستعمال اليوم: ${duration(used)}${limit > 0 ? ' من ${duration(limit)}' : ''}'),
-            const SizedBox(height: 16),
+            SizedBox(height: 4),
+            Text(limit > 0 ? tr('الاستعمال اليوم: {0} من {1}', [duration(used), duration(limit)]) : tr('الاستعمال اليوم: {0}', [duration(used)])),
+            SizedBox(height: 16),
             SizedBox(
               width: double.infinity,
               height: 56,
@@ -454,26 +455,26 @@ class _ChildDetailState extends State<ChildDetail> {
                 onPressed: _busy
                     ? null
                     : () => lockNow
-                        ? _set({'lock_now': false}, 'رجع الأنترنيت')
-                        : _set({'lock_now': true, 'allow_until': 0}, 'تقطع الأنترنيت'),
+                        ? _set({'lock_now': false}, tr('رجع الأنترنيت'))
+                        : _set({'lock_now': true, 'allow_until': 0}, tr('تقطع الأنترنيت')),
                 icon: Icon(lockNow ? Icons.lock_open : Icons.block),
-                label: Text(lockNow ? 'رجع ليه الأنترنيت' : 'قطع الأنترنيت دابا',
-                    style: const TextStyle(fontSize: 18)),
+                label: Text(lockNow ? tr('رجع ليه الأنترنيت') : tr('قطع الأنترنيت دابا'),
+                    style: TextStyle(fontSize: 18)),
               ),
             ),
-            const SizedBox(height: 12),
-            const Text('عطيه وقت زايد (حتى فوقت النعاس):'),
-            const SizedBox(height: 6),
+            SizedBox(height: 12),
+            Text(tr('عطيه وقت زايد (حتى فوقت النعاس):')),
+            SizedBox(height: 6),
             Wrap(spacing: 8, children: [
               for (final m in [15, 30, 60])
                 OutlinedButton(
-                  onPressed: _busy ? null : () => _run(() => Api.allow(_id, m), 'تعطا ليه ${duration(m)}'),
+                  onPressed: _busy ? null : () => _run(() => Api.allow(_id, m), tr('تعطا ليه {0}', [duration(m)])),
                   child: Text('+${duration(m)}'),
                 ),
               if (extraLeft > 0)
                 TextButton(
-                  onPressed: _busy ? null : () => _set({'allow_until': 0}, 'تحيد الوقت الزايد'),
-                  child: const Text('حيد الوقت الزايد'),
+                  onPressed: _busy ? null : () => _set({'allow_until': 0}, tr('تحيد الوقت الزايد')),
+                  child: Text(tr('حيد الوقت الزايد')),
                 ),
             ]),
           ]),
@@ -482,27 +483,27 @@ class _ChildDetailState extends State<ChildDetail> {
       Card(
         child: Column(children: [
           SwitchListTile(
-            secondary: const Icon(Icons.bedtime),
-            title: const Text('وقت النعاس', style: TextStyle(fontWeight: FontWeight.bold)),
-            subtitle: const Text('الأنترنيت كيتقطع بوحدو فهاد الوقت كل نهار'),
+            secondary: Icon(Icons.bedtime),
+            title: Text(tr('وقت النعاس'), style: TextStyle(fontWeight: FontWeight.bold)),
+            subtitle: Text(tr('الأنترنيت كيتقطع بوحدو فهاد الوقت كل نهار')),
             value: bedOn,
             onChanged: _busy ? null : (v) => _set({'bed_enabled': v}),
           ),
           if (bedOn)
             Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+              padding: EdgeInsets.fromLTRB(16, 0, 16, 12),
               child: Row(children: [
                 Expanded(
                   child: OutlinedButton(
                     onPressed: () => _pickTime('bed_start', bedStart),
-                    child: Text('من ${hhmm(bedStart)}', style: const TextStyle(fontSize: 18)),
+                    child: Text(tr('من {0}', [hhmm(bedStart)]), style: TextStyle(fontSize: 18)),
                   ),
                 ),
-                const SizedBox(width: 12),
+                SizedBox(width: 12),
                 Expanded(
                   child: OutlinedButton(
                     onPressed: () => _pickTime('bed_end', bedEnd),
-                    child: Text('حتى ${hhmm(bedEnd)}', style: const TextStyle(fontSize: 18)),
+                    child: Text(tr('حتى {0}', [hhmm(bedEnd)]), style: TextStyle(fontSize: 18)),
                   ),
                 ),
               ]),
@@ -511,25 +512,25 @@ class _ChildDetailState extends State<ChildDetail> {
       ),
       Card(
         child: ListTile(
-          leading: const Icon(Icons.hourglass_bottom),
-          title: const Text('الوقت المسموح فالنهار', style: TextStyle(fontWeight: FontWeight.bold)),
-          subtitle: const Text('ملي يسالي، الأنترنيت كيتقطع حتى لغدا'),
+          leading: Icon(Icons.hourglass_bottom),
+          title: Text(tr('الوقت المسموح فالنهار'), style: TextStyle(fontWeight: FontWeight.bold)),
+          subtitle: Text(tr('ملي يسالي، الأنترنيت كيتقطع حتى لغدا')),
           trailing: DropdownButton<int>(
             value: limits.contains(limit) ? limit : null,
             hint: Text(duration(limit)),
             items: [
               for (final l in limits)
-                DropdownMenuItem(value: l, child: Text(l == 0 ? 'بلا حد' : duration(l))),
+                DropdownMenuItem(value: l, child: Text(l == 0 ? tr('بلا حد') : duration(l))),
             ],
             onChanged: _busy ? null : (v) => _set({'daily_limit': v ?? 0}),
           ),
         ),
       ),
-      const Card(
+      Card(
         child: ListTile(
           leading: Icon(Icons.shield),
-          title: Text('المواقع الإباحية محجوبة ديما'),
-          subtitle: Text('والبحث الآمن مفعّل فـ Google و YouTube'),
+          title: Text(tr('المواقع الإباحية محجوبة ديما')),
+          subtitle: Text(tr('والبحث الآمن مفعّل فـ Google و YouTube')),
         ),
       ),
     ]);

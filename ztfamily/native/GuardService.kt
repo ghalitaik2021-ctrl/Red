@@ -63,6 +63,16 @@ class GuardService : VpnService() {
             if (Build.VERSION.SDK_INT >= 26) ctx.startForegroundService(i) else ctx.startService(i)
         }
 
+        fun tr(ctx: Context, ar: String, fr: String): String =
+            if (prefs(ctx).getString("lang", "ar") == "fr") fr else ar
+
+        private val REASONS_FR = mapOf(
+            "الوالدين قطعو الأنترنيت" to "les parents ont coupé Internet",
+            "تبدلات إعدادات DNS فالتليفون" to "réglages DNS modifiés",
+            "وقت النعاس" to "heure du coucher",
+            "سالا الوقت ديال اليوم" to "temps du jour écoulé",
+        )
+
         fun adminActive(ctx: Context): Boolean {
             val dpm = ctx.getSystemService(Context.DEVICE_POLICY_SERVICE) as DevicePolicyManager
             return dpm.isAdminActive(ComponentName(ctx, AdminReceiver::class.java))
@@ -85,7 +95,7 @@ class GuardService : VpnService() {
     override fun onCreate() {
         super.onCreate()
         p = prefs(this)
-        goForeground("الحماية خدامة")
+        goForeground(tr(this, "الحماية خدامة", "Protection active"))
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -100,7 +110,10 @@ class GuardService : VpnService() {
                 stopSelf()
                 return START_NOT_STICKY
             }
-            ACTION_SYNC -> netPool.execute { sync() }
+            ACTION_SYNC -> {
+                netPool.execute { sync() }
+                updateNotification()
+            }
         }
         p.edit().putBoolean("enabled", true).apply()
         revoked = false
@@ -120,7 +133,7 @@ class GuardService : VpnService() {
         closeTun()
         p.edit().putString("note", "الحماية تطفات من الإعدادات ديال التليفون").apply()
         netPool.execute { sync() }
-        goForeground("⚠️ الحماية تطفات")
+        goForeground(tr(this, "⚠️ الحماية تطفات", "⚠️ Protection désactivée"))
     }
 
     override fun onDestroy() {
@@ -380,11 +393,18 @@ class GuardService : VpnService() {
     // ------------------------------------------------------------------ notification
 
     private fun statusText(): String {
-        if (!::p.isInitialized) return "الحماية خدامة"
-        if (revoked || mode == -1) return "⚠️ الحماية طافية"
+        if (!::p.isInitialized) return "ZT Family"
+        if (revoked || mode == -1) return tr(this, "⚠️ الحماية طافية", "⚠️ Protection désactivée")
         val reason = p.getString("reason", "") ?: ""
-        return if (reason.isNotEmpty()) "🔒 الأنترنيت مقطوع: $reason"
-        else "✅ محمي • الاستعمال اليوم: ${usedMinutes()} دقيقة"
+        return if (reason.isNotEmpty()) {
+            tr(this, "🔒 الأنترنيت مقطوع: $reason", "🔒 Internet coupé : ${REASONS_FR[reason] ?: reason}")
+        } else {
+            tr(
+                this,
+                "✅ محمي • الاستعمال اليوم: ${usedMinutes()} دقيقة",
+                "✅ Protégé • Utilisation aujourd’hui : ${usedMinutes()} min"
+            )
+        }
     }
 
     private fun buildNotification(text: String): Notification {

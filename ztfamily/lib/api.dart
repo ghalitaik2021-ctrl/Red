@@ -4,6 +4,10 @@ import 'dart:math';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
+import 'i18n.dart';
+
+export 'i18n.dart';
+
 const supabaseUrl = 'https://jydjaztpyieaaunzmftk.supabase.co';
 const supabaseKey = 'sb_publishable_pSz_ApDvvtrY5JbuAPFvlA_ZNjaEkf-';
 
@@ -25,15 +29,15 @@ class Api {
             headers: {'apikey': supabaseKey, 'Content-Type': 'application/json'},
             body: jsonEncode(body),
           )
-          .timeout(const Duration(seconds: 20));
+          .timeout(Duration(seconds: 20));
     } catch (_) {
-      throw AppException('ما كاينش الاتصال بالأنترنيت');
+      throw AppException(tr('ما كاينش الاتصال بالأنترنيت'));
     }
     final text = utf8.decode(res.bodyBytes);
     if (res.statusCode >= 200 && res.statusCode < 300) {
       return text.isEmpty ? null : jsonDecode(text);
     }
-    throw AppException('مشكل فالسيرفر (${res.statusCode})');
+    throw AppException(tr('مشكل فالسيرفر ({0})', [res.statusCode]));
   }
 
   static Future<String> register(String id) async =>
@@ -90,9 +94,13 @@ String hhmm(int minutes) {
 }
 
 String duration(int minutes) {
-  if (minutes < 60) return '$minutes دقيقة';
   final h = minutes ~/ 60;
   final m = minutes % 60;
-  final hs = h == 1 ? 'ساعة' : (h == 2 ? 'ساعتين' : '$h ساعات');
+  if (lang.value == 'fr') {
+    if (minutes < 60) return '$minutes min';
+    return m == 0 ? '$h h' : '$h h ${m.toString().padLeft(2, '0')}';
+  }
+  if (minutes < 60) return '$minutes دقيقة';
+  final hs = h == 1 ? tr('ساعة') : (h == 2 ? tr('ساعتين') : '$h ساعات');
   return m == 0 ? hs : '$hs و $m دقيقة';
 }
