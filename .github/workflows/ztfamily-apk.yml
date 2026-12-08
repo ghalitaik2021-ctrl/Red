@@ -1,0 +1,63 @@
+name: Build ZT Family APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'ztfamily/**'
+      - '.github/workflows/ztfamily-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ztfamily
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Generate Android / iOS projects
+        run: flutter create --org com.ztfamily --project-name ztfamily --platforms android .
+
+      - name: Configure Android
+        run: python3 tool/patch_android.py
+        env:
+          KEYSTORE_B64: ${{ secrets.ZT_KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ZT_KEYSTORE_PASSWORD }}
+
+      - run: flutter pub get
+
+      - name: App icon
+        run: dart run flutter_launcher_icons
+
+      - name: Build APK
+        run: flutter build apk --release
+
+      - name: Rename APK
+        run: cp build/app/outputs/flutter-apk/app-release.apk ZTFamily.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ZTFamily
+          path: ztfamily/ZTFamily.apk
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ztfamily-v1.0.${{ github.run_number }}
+          name: ZT Family 1.0.${{ github.run_number }}
+          body: Installez ZTFamily.apk sur le téléphone du parent ET sur celui de l’enfant (contrôle parental).
+          files: ztfamily/ZTFamily.apk
