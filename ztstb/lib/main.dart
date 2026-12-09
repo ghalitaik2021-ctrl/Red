@@ -4,6 +4,7 @@ import 'package:media_kit/media_kit.dart' show MediaKit;
 import 'device.dart';
 import 'screens/home_screen.dart';
 import 'subscription.dart';
+import 'video_quality.dart';
 import 'widgets/stb.dart';
 
 void main() {
@@ -71,6 +72,7 @@ class _SplashScreenState extends State<SplashScreen> {
 
   Future<void> _start() async {
     final mac = await Device.mac();
+    await VideoQuality.load();
     await Device.key();
     final sub = await Subscription.check('smartztr', mac);
     if (sub != null && sub.blocked) {

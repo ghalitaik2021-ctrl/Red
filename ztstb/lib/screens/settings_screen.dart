@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
 import '../device.dart';
+import '../video_quality.dart';
 import '../stalker.dart';
 import '../widgets/stb.dart';
 
@@ -142,6 +143,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   _deviceCard(),
                   const SizedBox(height: 16),
                   _portalsCard(),
+                  const SizedBox(height: 16),
+                  _qualityCard(),
                   const SizedBox(height: 16),
                   _helpCard(),
                 ],
@@ -324,6 +327,27 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
     );
     if (ok == true) _delete(p);
+  }
+
+  Widget _qualityCard() {
+    return StbPanel(
+      padding: const EdgeInsets.all(6),
+      child: SwitchListTile(
+        value: VideoQuality.enhanced,
+        activeColor: kAccent,
+        onChanged: (v) async {
+          await VideoQuality.setEnhanced(v);
+          if (mounted) setState(() {});
+        },
+        title: const Text('Image améliorée',
+            style: TextStyle(color: kText, fontWeight: FontWeight.w700)),
+        subtitle: const Text(
+            'Image plus nette et plus propre (moins de bandes de couleur). '
+            'Recommandé sur les TV et téléphones récents. '
+            'Si la vidéo saccade, désactivez-la.',
+            style: TextStyle(color: kMuted, fontSize: 12.5)),
+      ),
+    );
   }
 
   Widget _helpCard() {

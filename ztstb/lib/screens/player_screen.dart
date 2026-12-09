@@ -6,6 +6,7 @@ import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
 import '../device.dart';
+import '../video_quality.dart';
 import '../stalker.dart';
 import '../widgets/stb.dart';
 
@@ -41,7 +42,10 @@ class PlayerScreen extends StatefulWidget {
 
 class _PlayerScreenState extends State<PlayerScreen> {
   late final Player _player = Player();
-  late final VideoController _controller = VideoController(_player);
+  late final VideoController _controller =
+      VideoController(_player, configuration: VideoQuality.controllerConfig);
+  int _videoHeight = 0;
+  StreamSubscription<int?>? _heightSub;
   StreamSubscription<String>? _errorSub;
   StreamSubscription<bool>? _completedSub;
   StreamSubscription<bool>? _bufferingSub;
@@ -91,6 +95,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
         if (d > Duration.zero && d - p > const Duration(seconds: 30)) {
           _reconnect();
         }
+      }
+    });
+    VideoQuality.apply(_player);
+    _heightSub = _player.stream.height.listen((h) {
+      if (mounted && h != null && h != _videoHeight) {
+        setState(() => _videoHeight = h);
       }
     });
     _bufferingSub = _player.stream.buffering.listen((b) {
@@ -321,6 +331,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _errorSub?.cancel();
     _completedSub?.cancel();
     _bufferingSub?.cancel();
+    _heightSub?.cancel();
     _player.dispose();
     SystemChrome.setPreferredOrientations(const []);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
@@ -458,6 +469,29 @@ class _PlayerScreenState extends State<PlayerScreen> {
     );
   }
 
+  Widget _qualityBadge() {
+    final h = _videoHeight;
+    final label = h >= 2000
+        ? '4K'
+        : h >= 1000
+            ? 'FHD $h' 'p'
+            : h >= 700
+                ? 'HD $h' 'p'
+                : 'SD $h' 'p';
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(4),
+        border: Border.all(color: h >= 700 ? kAccent : kMuted),
+      ),
+      child: Text(label,
+          style: TextStyle(
+              color: h >= 700 ? kAccent : kMuted,
+              fontSize: 11,
+              fontWeight: FontWeight.w800)),
+    );
+  }
+
   Widget _infoBar() {
     final now = _epg.isNotEmpty ? _epg.first : null;
     final next = _epg.length > 1 ? _epg[1] : null;
@@ -502,13 +536,23 @@ class _PlayerScreenState extends State<PlayerScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text(_item.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                        color: kText,
-                        fontSize: 19,
-                        fontWeight: FontWeight.w800)),
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(_item.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                              color: kText,
+                              fontSize: 19,
+                              fontWeight: FontWeight.w800)),
+                    ),
+                    if (_videoHeight > 0) ...[
+                      const SizedBox(width: 10),
+                      _qualityBadge(),
+                    ],
+                  ],
+                ),
                 const SizedBox(height: 4),
                 Text(
                   now == null

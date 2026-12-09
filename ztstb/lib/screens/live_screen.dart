@@ -4,6 +4,7 @@ import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 
 import '../device.dart';
+import '../video_quality.dart';
 import '../stalker.dart';
 import '../widgets/stb.dart';
 import 'player_screen.dart';
@@ -26,7 +27,8 @@ class _LiveScreenState extends State<LiveScreen> {
   late final String _portal = Session.portal!.url;
 
   late final Player _pv = Player();
-  late final VideoController _pvc = VideoController(_pv);
+  late final VideoController _pvc =
+      VideoController(_pv, configuration: VideoQuality.controllerConfig);
 
   bool _loading = true;
   String? _error;
@@ -49,6 +51,7 @@ class _LiveScreenState extends State<LiveScreen> {
   @override
   void initState() {
     super.initState();
+    VideoQuality.apply(_pv);
     _load();
   }
 
