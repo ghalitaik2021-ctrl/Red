@@ -43,7 +43,15 @@ class _PlayerScreenState extends State<PlayerScreen> {
   late final Player _player = Player();
   late final VideoController _controller = VideoController(_player);
   StreamSubscription<String>? _errorSub;
+  StreamSubscription<bool>? _completedSub;
+  StreamSubscription<bool>? _bufferingSub;
   Timer? _hide;
+  Timer? _retryTimer;
+  Timer? _watchdog;
+  DateTime? _bufferingSince;
+  int _retries = 0;
+  bool _reconnecting = false;
+  Duration _resumeAt = Duration.zero;
   late int _i = widget.index;
   int _openId = 0;
   List<String> _urls = const [];
@@ -70,22 +78,76 @@ class _PlayerScreenState extends State<PlayerScreen> {
         _player.open(Media(_urls[_u], httpHeaders: Stalker.streamHeaders));
         return;
       }
-      setState(() {
-        _error = e;
-        _loading = false;
-      });
+      _reconnect();
+    });
+    // A live stream that "ends" means the connection dropped.
+    _completedSub = _player.stream.completed.listen((done) {
+      if (!done || !mounted || _loading) return;
+      if (widget.live) {
+        _reconnect();
+      } else {
+        final d = _player.state.duration;
+        final p = _player.state.position;
+        if (d > Duration.zero && d - p > const Duration(seconds: 30)) {
+          _reconnect();
+        }
+      }
+    });
+    _bufferingSub = _player.stream.buffering.listen((b) {
+      _bufferingSince = b ? (_bufferingSince ?? DateTime.now()) : null;
+    });
+    // Picture frozen on "loading" for too long: reconnect.
+    _watchdog = Timer.periodic(const Duration(seconds: 4), (_) {
+      final since = _bufferingSince;
+      if (since != null &&
+          !_loading &&
+          !_reconnecting &&
+          DateTime.now().difference(since) > const Duration(seconds: 20)) {
+        _bufferingSince = null;
+        _reconnect();
+      }
+      if (!widget.live && _player.state.position > Duration.zero) {
+        _resumeAt = _player.state.position;
+      }
     });
     _open();
   }
 
-  Future<void> _open() async {
+  /// Connection lost or weak: try again by itself, forever, with a pause
+  /// that grows a little (2 s, 4 s, 6 s… up to 10 s).
+  void _reconnect() {
+    if (!mounted || _retryTimer?.isActive == true) return;
+    if (!widget.live && _player.state.position > Duration.zero) {
+      _resumeAt = _player.state.position;
+    }
+    _retries++;
+    final wait = Duration(seconds: (_retries * 2).clamp(2, 10));
+    setState(() {
+      _reconnecting = true;
+      _error = null;
+    });
+    _retryTimer = Timer(wait, () {
+      if (mounted) _open(reconnect: true);
+    });
+  }
+
+  Future<void> _open({bool reconnect = false}) async {
     final id = ++_openId;
+    _retryTimer?.cancel();
+    _bufferingSince = null;
+    if (!reconnect) {
+      _retries = 0;
+      _resumeAt = Duration.zero;
+    }
     setState(() {
       _error = null;
       _loading = true;
-      _epg = const [];
+      if (!reconnect) {
+        _reconnecting = false;
+        _epg = const [];
+      }
     });
-    _flash();
+    if (!reconnect) _flash();
     try {
       final urls = await _item.resolve();
       if (id != _openId || !mounted) return;
@@ -94,13 +156,40 @@ class _PlayerScreenState extends State<PlayerScreen> {
       await _player.open(Media(urls.first, httpHeaders: Stalker.streamHeaders));
       if (id != _openId || !mounted) return;
       setState(() => _loading = false);
+      if (!widget.live && _resumeAt > Duration.zero) {
+        final at = _resumeAt;
+        try {
+          await _player.stream.duration
+              .firstWhere((d) => d > Duration.zero)
+              .timeout(const Duration(seconds: 20));
+          if (id == _openId) await _player.seek(at);
+        } catch (_) {}
+      }
+      // Playing again: hide the "reconnecting" message once the picture moves.
+      Future.delayed(const Duration(seconds: 6), () {
+        if (mounted && id == _openId && _bufferingSince == null) {
+          setState(() {
+            _reconnecting = false;
+            _retries = 0;
+          });
+        }
+      });
     } catch (e) {
       if (id != _openId || !mounted) return;
-      setState(() {
-        _loading = false;
-        _error = e.toString();
-      });
+      setState(() => _loading = false);
+      final msg = e.toString();
+      // Real refusal from the portal (MAC, account): show it, don't loop.
+      if (msg.contains('MAC') || msg.contains('bloqué')) {
+        setState(() {
+          _reconnecting = false;
+          _error = msg;
+        });
+      } else {
+        _reconnect();
+      }
+      return;
     }
+    if (reconnect) return;
     final ch = _item.channelId;
     final stb = Session.stb;
     if (widget.live && ch != null && stb != null) {
@@ -227,7 +316,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
   @override
   void dispose() {
     _hide?.cancel();
+    _retryTimer?.cancel();
+    _watchdog?.cancel();
     _errorSub?.cancel();
+    _completedSub?.cancel();
+    _bufferingSub?.cancel();
     _player.dispose();
     SystemChrome.setPreferredOrientations(const []);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
@@ -258,8 +351,41 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     )
                   : Video(controller: _controller),
             ),
-            if (_loading)
+            if (_loading && !_reconnecting)
               const Positioned.fill(child: StbLoading()),
+            if (_reconnecting)
+              Positioned(
+                top: 70,
+                left: 0,
+                right: 0,
+                child: Center(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 18, vertical: 10),
+                    decoration: BoxDecoration(
+                      color: Colors.black87,
+                      borderRadius: BorderRadius.circular(30),
+                      border: Border.all(color: kAccent),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2, color: kAccent),
+                        ),
+                        const SizedBox(width: 12),
+                        Text(
+                          'Connexion faible… reconnexion automatique ($_retries)',
+                          style: const TextStyle(color: kText, fontSize: 14),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             if (_error != null) Positioned.fill(child: _errorView()),
             // Top bar
             AnimatedPositioned(
