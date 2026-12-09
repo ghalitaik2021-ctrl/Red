@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../device.dart';
+import '../downloads.dart';
 import '../stalker.dart';
 import '../widgets/stb.dart';
 import 'player_screen.dart';
@@ -353,6 +354,53 @@ class _DetailsDialogState extends State<_DetailsDialog> {
     }
   }
 
+  Future<void> _download(
+      {required String id,
+      required String title,
+      required String cmd,
+      int? episode,
+      bool quiet = false}) async {
+    final added = await Downloads.instance.add(
+        id: id,
+        title: title,
+        poster: widget.item.poster,
+        cmd: cmd,
+        episode: episode);
+    if (!mounted) return;
+    setState(() {});
+    if (quiet) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+        content: Text(added
+            ? 'Téléchargement lancé : $title\nRetrouvez-le dans « Téléchargements ».'
+            : 'Déjà dans vos téléchargements.'),
+      ));
+  }
+
+  Future<void> _downloadSeason(Season s) async {
+    final it = widget.item;
+    var n = 0;
+    for (final ep in s.episodes) {
+      final id = 'ep:${it.id}:${s.id}:$ep';
+      if (Downloads.instance.has(id)) continue;
+      await _download(
+          id: id,
+          title: '${it.name} - ${s.name} - Épisode $ep',
+          cmd: s.cmd,
+          episode: ep,
+          quiet: true);
+      n++;
+    }
+    if (!mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(
+          content: Text(n == 0
+              ? 'Cette saison est déjà dans vos téléchargements.'
+              : '$n épisode(s) ajoutés aux téléchargements.')));
+  }
+
   void _playMovie() {
     final it = widget.item;
     Navigator.of(context).pushReplacement(MaterialPageRoute(
@@ -404,17 +452,38 @@ class _DetailsDialogState extends State<_DetailsDialog> {
               style: const TextStyle(color: kText, height: 1.35)),
         const SizedBox(height: 16),
         if (!it.isSeries)
-          FilledButton.icon(
-            autofocus: true,
-            style: FilledButton.styleFrom(
-                backgroundColor: kAccent,
-                foregroundColor: kOnAccent,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 26, vertical: 14)),
-            onPressed: _playMovie,
-            icon: const Icon(Icons.play_arrow_rounded),
-            label: const Text('Regarder',
-                style: TextStyle(fontWeight: FontWeight.w800)),
+          Wrap(
+            spacing: 12,
+            runSpacing: 10,
+            children: [
+              FilledButton.icon(
+                autofocus: true,
+                style: FilledButton.styleFrom(
+                    backgroundColor: kAccent,
+                    foregroundColor: kOnAccent,
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 26, vertical: 14)),
+                onPressed: _playMovie,
+                icon: const Icon(Icons.play_arrow_rounded),
+                label: const Text('Regarder',
+                    style: TextStyle(fontWeight: FontWeight.w800)),
+              ),
+              OutlinedButton.icon(
+                style: OutlinedButton.styleFrom(
+                    foregroundColor: kAccent,
+                    side: const BorderSide(color: kAccent),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 22, vertical: 14)),
+                onPressed: () => _download(
+                    id: 'vod:${it.id}', title: it.name, cmd: it.cmd),
+                icon: Icon(Downloads.instance.has('vod:${it.id}')
+                    ? Icons.download_done
+                    : Icons.download),
+                label: Text(Downloads.instance.has('vod:${it.id}')
+                    ? 'Téléchargé'
+                    : 'Télécharger'),
+              ),
+            ],
           )
         else
           _seasonsView(),
@@ -513,6 +582,12 @@ class _DetailsDialogState extends State<_DetailsDialog> {
                 StbFocus(
                   autofocus: i == 0,
                   onTap: () => _playEpisode(s, i),
+                  onLongPress: () => _download(
+                      id: 'ep:${widget.item.id}:${s.id}:${s.episodes[i]}',
+                      title:
+                          '${widget.item.name} - ${s.name} - Épisode ${s.episodes[i]}',
+                      cmd: s.cmd,
+                      episode: s.episodes[i]),
                   builder: (context, f) => Container(
                     width: 64,
                     height: 44,
@@ -530,6 +605,23 @@ class _DetailsDialogState extends State<_DetailsDialog> {
                 ),
             ],
           ),
+        const SizedBox(height: 14),
+        Wrap(
+          spacing: 10,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(
+                  foregroundColor: kAccent,
+                  side: const BorderSide(color: kAccent)),
+              onPressed: s.episodes.isEmpty ? null : () => _downloadSeason(s),
+              icon: const Icon(Icons.download),
+              label: const Text('Télécharger la saison'),
+            ),
+            const Text('Appui long sur un épisode pour le télécharger seul',
+                style: TextStyle(color: kMuted, fontSize: 12)),
+          ],
+        ),
       ],
     );
   }

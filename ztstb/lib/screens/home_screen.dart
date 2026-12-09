@@ -5,11 +5,12 @@ import '../device.dart';
 import '../stalker.dart';
 import '../subscription.dart';
 import '../widgets/stb.dart';
+import 'downloads_screen.dart';
 import 'live_screen.dart';
 import 'settings_screen.dart';
 import 'vod_screen.dart';
 
-enum _Kind { exit, tv, films, series, settings }
+enum _Kind { exit, tv, films, series, downloads, settings }
 
 class _TileDef {
   final _Kind kind;
@@ -27,6 +28,8 @@ const _tiles = [
       [Color(0xFFE8590C), Color(0xFF7A1F05)]),
   _TileDef(_Kind.series, 'SÉRIES', Icons.video_library_rounded,
       [Color(0xFF7B3FA0), Color(0xFF2E1240)]),
+  _TileDef(_Kind.downloads, 'TÉLÉCHARGEMENTS', Icons.download_for_offline_rounded,
+      [Color(0xFF2E8B57), Color(0xFF0E3322)]),
   _TileDef(_Kind.settings, 'PARAMÈTRES', Icons.settings_rounded,
       [Color(0xFF4F6D7A), Color(0xFF1C2B33)]),
 ];
@@ -114,6 +117,12 @@ class _HomeScreenState extends State<HomeScreen> {
     final t = _tiles[_tile];
     if (t.kind == _Kind.exit) {
       SystemNavigator.pop();
+      return;
+    }
+    if (t.kind == _Kind.downloads) {
+      await Navigator.of(context)
+          .push(MaterialPageRoute(builder: (_) => const DownloadsScreen()));
+      if (mounted) setState(() {});
       return;
     }
     if (t.kind == _Kind.settings) {
@@ -217,6 +226,7 @@ class _HomeScreenState extends State<HomeScreen> {
       String? text;
       if (t.kind == _Kind.settings) text = 'MAC  $_mac';
       if (t.kind == _Kind.exit) text = 'Fermer l\'application';
+      if (t.kind == _Kind.downloads) text = 'Regarder sans Internet';
       if ((t.kind == _Kind.films || t.kind == _Kind.series) && !_connected) {
         text = 'Portail non connecté';
       }

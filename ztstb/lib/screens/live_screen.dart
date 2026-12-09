@@ -7,6 +7,7 @@ import '../device.dart';
 import '../stalker.dart';
 import '../widgets/stb.dart';
 import 'player_screen.dart';
+import 'replay_screen.dart';
 
 const _allId = '__all__';
 const _favId = '__fav__';
@@ -278,6 +279,29 @@ class _LiveScreenState extends State<LiveScreen> {
     }
   }
 
+  Future<void> _replay(StbChannel c) async {
+    _previewId++;
+    await _pv.stop();
+    if (!mounted) return;
+    await Navigator.of(context)
+        .push(MaterialPageRoute(builder: (_) => ReplayScreen(channel: c)));
+    if (mounted && _previewing != null && _wideNow) _preview(_previewing!);
+  }
+
+  void _replaySel() {
+    final list = _channels;
+    if (list.isEmpty) return;
+    final c = list[_sel.clamp(0, list.length - 1)];
+    if (c.hasArchive) {
+      _replay(c);
+    } else {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(const SnackBar(
+            content: Text('Pas de Replay pour cette chaîne.')));
+    }
+  }
+
   void _sort() => setState(() {
         _byName = !_byName;
         _sel = 0;
@@ -318,6 +342,9 @@ class _LiveScreenState extends State<LiveScreen> {
       _favSel();
     } else if (k == LogicalKeyboardKey.colorF3Blue) {
       _find();
+    } else if (k == LogicalKeyboardKey.mediaRewind ||
+        k == LogicalKeyboardKey.info) {
+      _replaySel();
     } else if (k == LogicalKeyboardKey.contextMenu) {
       _pickGenre();
     } else {
@@ -538,6 +565,33 @@ class _LiveScreenState extends State<LiveScreen> {
                 child: Icon(Icons.star,
                     size: 16, color: selected ? kOnAccent : kAccent),
               ),
+            if (c.hasArchive)
+              GestureDetector(
+                onTap: () => _replay(c),
+                child: Container(
+                  margin: const EdgeInsets.only(right: 6),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
+                  decoration: BoxDecoration(
+                    border: Border.all(
+                        color: selected ? kOnAccent : kAccent, width: 1.2),
+                    borderRadius: BorderRadius.circular(4),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.history,
+                          size: 14, color: selected ? kOnAccent : kAccent),
+                      const SizedBox(width: 3),
+                      Text('Replay',
+                          style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: selected ? kOnAccent : kAccent)),
+                    ],
+                  ),
+                ),
+              ),
           ],
         ),
       ),
@@ -601,6 +655,20 @@ class _LiveScreenState extends State<LiveScreen> {
                       ),
                     ],
                   ),
+                  if (c.hasArchive) ...[
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: OutlinedButton.icon(
+                        style: OutlinedButton.styleFrom(
+                            foregroundColor: kAccent,
+                            side: const BorderSide(color: kAccent)),
+                        onPressed: () => _replay(c),
+                        icon: const Icon(Icons.history, size: 18),
+                        label: Text('Replay (${c.archiveDays} jours)'),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 8),
                   Expanded(
                     child: _epg.isEmpty

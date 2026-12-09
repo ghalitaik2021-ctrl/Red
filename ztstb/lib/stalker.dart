@@ -29,6 +29,9 @@ class StbChannel {
   final String? logo;
   final String genreId;
 
+  /// Replay (catch-up): number of days kept by the server, 0 = none.
+  final int archiveDays;
+
   const StbChannel({
     required this.id,
     required this.name,
@@ -36,6 +39,28 @@ class StbChannel {
     required this.cmd,
     required this.logo,
     required this.genreId,
+    this.archiveDays = 0,
+  });
+
+  bool get hasArchive => archiveDays > 0;
+}
+
+/// One programme of the replay guide.
+class ArchiveProgram {
+  final String id;
+  final String title;
+  final DateTime start;
+  final DateTime end;
+  final String serverTime; // "2026-12-09 20:00:00" as the server sends it
+  final bool recorded;
+
+  const ArchiveProgram({
+    required this.id,
+    required this.title,
+    required this.start,
+    required this.end,
+    required this.serverTime,
+    required this.recorded,
   });
 }
 
@@ -365,7 +390,18 @@ class Stalker {
         cmd: _s(m['cmd']),
         logo: _s(m['logo']).isEmpty ? null : _absolute(_s(m['logo'])),
         genreId: _s(m['tv_genre_id']),
+        archiveDays: _archiveDays(m),
       );
+
+  static int _archiveDays(Map m) {
+    final on = _s(m['tv_archive']) == '1' ||
+        _s(m['archive']) == '1' ||
+        _s(m['enable_tv_archive']) == '1';
+    if (!on) return 0;
+    var d = int.tryParse(_s(m['tv_archive_duration'])) ?? 0;
+    if (d > 31) d = (d / 24).ceil(); // some portals give hours
+    return d <= 0 ? 7 : d.clamp(1, 31);
+  }
 
   String _absolute(String u) {
     if (u.startsWith('http')) return u;
@@ -517,6 +553,103 @@ class Stalker {
 
   Future<String> link(String module, String cmd, {int? episode}) async =>
       (await links(module, cmd, episode: episode)).first;
+
+
+  // ---------- Replay (catch-up) ----------
+
+  /// Programmes of one day for a channel (server guide).
+  Future<List<ArchiveProgram>> archiveDay(StbChannel ch, DateTime day) async {
+    final date =
+        '${day.year}-${day.month.toString().padLeft(2, '0')}-${day.day.toString().padLeft(2, '0')}';
+    final out = <ArchiveProgram>[];
+    final seen = <String>{};
+    for (var p = 1; p <= 12; p++) {
+      final js = await call({
+        'type': 'epg',
+        'action': 'get_simple_data_table',
+        'ch_id': ch.id,
+        'date': date,
+        'p': '$p',
+      });
+      if (js is! Map) break;
+      final data = js['data'];
+      if (data is! List || data.isEmpty) break;
+      var added = 0;
+      for (final e in data.whereType<Map>()) {
+        final st = int.tryParse(_s(e['start_timestamp']));
+        final et = int.tryParse(_s(e['stop_timestamp']));
+        if (st == null || et == null) continue;
+        final id = _s(e['id']).isEmpty ? '$st' : _s(e['id']);
+        if (!seen.add(id)) continue;
+        added++;
+        out.add(ArchiveProgram(
+          id: id,
+          title: _decode(_s(e['name'])).trim(),
+          start: DateTime.fromMillisecondsSinceEpoch(st * 1000),
+          end: DateTime.fromMillisecondsSinceEpoch(et * 1000),
+          serverTime: _s(e['time']),
+          recorded: _s(e['mark_archive']) != '0',
+        ));
+      }
+      final total = int.tryParse(_s(js['total_items'])) ?? 0;
+      if (added == 0 || out.length >= total) break;
+    }
+    out.sort((a, b) => a.start.compareTo(b.start));
+    return out;
+  }
+
+  /// Stream URLs for a past programme, best first.
+  Future<List<String>> archiveLinks(StbChannel ch, ArchiveProgram p) async {
+    final out = <String>[];
+    try {
+      final js = await call({
+        'type': 'tv_archive',
+        'action': 'create_link',
+        'cmd': 'auto /media/${p.id}.mpg',
+        'series': '',
+        'forced_storage': '',
+        'disable_ad': '0',
+        'download': '0',
+        'force_ch_link_check': '0',
+      });
+      final url = js is Map ? _clean(_s(js['cmd'])) : '';
+      if (url.startsWith('http')) out.add(_repair(url) ?? url);
+    } on StbException {
+      // try the timeshift address below
+    }
+    // Xtream-style servers: /timeshift/user/pass/minutes/YYYY-MM-DD:HH-MM/id.ts
+    try {
+      final live = await links('itv', ch.cmd);
+      for (final l in live) {
+        final u = Uri.parse(l);
+        final seg = u.pathSegments.where((e) => e.isNotEmpty).toList();
+        if (seg.length < 3) continue;
+        final id = seg.last.split('.').first;
+        final user = seg[seg.length - 3];
+        final pass = seg[seg.length - 2];
+        if (int.tryParse(id) == null) continue;
+        final minutes = p.end.difference(p.start).inMinutes.clamp(1, 1440);
+        final st = _serverStamp(p);
+        final origin =
+            '${u.scheme}://${u.host}${u.hasPort ? ':${u.port}' : ''}';
+        out.add('$origin/timeshift/$user/$pass/$minutes/$st/$id.ts');
+        break;
+      }
+    } catch (_) {}
+    if (out.isEmpty) {
+      throw StbException('Replay indisponible pour ce programme.');
+    }
+    return out.toSet().toList();
+  }
+
+  static String _serverStamp(ArchiveProgram p) {
+    final m = RegExp(r'(\d{4}-\d{2}-\d{2})[ T](\d{2}):(\d{2})')
+        .firstMatch(p.serverTime);
+    if (m != null) return '${m.group(1)}:${m.group(2)}-${m.group(3)}';
+    final d = p.start;
+    String two(int v) => v.toString().padLeft(2, '0');
+    return '${d.year}-${two(d.month)}-${two(d.day)}:${two(d.hour)}-${two(d.minute)}';
+  }
 
   // ---------- Films / Séries ----------
 
