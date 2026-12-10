@@ -272,3 +272,105 @@ grant execute on function
   public.admin_set_active(text, text, boolean), public.admin_activate(text, text, text, int),
   public.admin_check(text, text, text), public.admin_set_trial(text, int)
 to anon, authenticated;
+
+-- ============================================================
+-- Portails à distance (Smart ZTR) : l'admin ou le revendeur
+-- ajoute le lien du portail avec la MAC du client.
+-- ============================================================
+create table if not exists public.device_portals (
+  id bigserial primary key,
+  app text not null default 'smartztr',
+  mac text not null,
+  name text not null default 'Portail',
+  url text not null,
+  reseller_id uuid references public.resellers(id) on delete set null,
+  created_at timestamptz not null default now()
+);
+create index if not exists device_portals_mac on public.device_portals (app, mac);
+alter table public.device_portals enable row level security;
+
+create or replace function public.app_portals(p_app text, p_mac text) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('name', name, 'url', url) order by created_at), '[]'::jsonb)
+  from device_portals where app = lower(p_app) and mac = _norm_mac(p_mac)
+$$;
+
+create or replace function public._portal_list(p_app text, p_mac text) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object('id', id, 'name', name, 'url', url,
+           'created_at', created_at) order by created_at), '[]'::jsonb)
+  from device_portals where app = lower(p_app) and mac = _norm_mac(p_mac)
+$$;
+
+create or replace function public._portal_add(p_app text, p_mac text, p_name text, p_url text, p_reseller uuid)
+returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare m text := _norm_mac(p_mac); u text := trim(coalesce(p_url, ''));
+begin
+  if length(m) <> 17 then raise exception 'MAC invalide'; end if;
+  if u !~* '^https?://' then u := 'http://' || u; end if;
+  if length(u) < 12 then raise exception 'Lien du portail invalide'; end if;
+  if exists (select 1 from device_portals where app = lower(p_app) and mac = m and url = u) then
+    raise exception 'Ce portail est déjà ajouté pour cette MAC';
+  end if;
+  insert into device_portals (app, mac, name, url, reseller_id)
+  values (lower(p_app), m, coalesce(nullif(trim(p_name), ''), 'Portail'), u, p_reseller);
+  return _portal_list(p_app, m);
+end $$;
+
+create or replace function public.admin_portals(p_pass text, p_app text, p_mac text) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+begin
+  if not _is_admin(p_pass) then raise exception 'Mot de passe admin incorrect'; end if;
+  return _portal_list(p_app, p_mac);
+end $$;
+
+create or replace function public.admin_add_portal(p_pass text, p_app text, p_mac text, p_name text, p_url text)
+returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+begin
+  if not _is_admin(p_pass) then raise exception 'Mot de passe admin incorrect'; end if;
+  return _portal_add(p_app, p_mac, p_name, p_url, null);
+end $$;
+
+create or replace function public.admin_del_portal(p_pass text, p_id bigint) returns boolean
+language plpgsql security definer set search_path = public, extensions as $$
+begin
+  if not _is_admin(p_pass) then raise exception 'Mot de passe admin incorrect'; end if;
+  delete from device_portals where id = p_id;
+  return found;
+end $$;
+
+create or replace function public.reseller_portals(p_user text, p_pass text, p_app text, p_mac text) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare r resellers := _reseller(p_user, p_pass);
+begin
+  return _portal_list(p_app, p_mac);
+end $$;
+
+create or replace function public.reseller_add_portal(p_user text, p_pass text, p_app text, p_mac text, p_name text, p_url text)
+returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare r resellers := _reseller(p_user, p_pass);
+begin
+  return _portal_add(p_app, p_mac, p_name, p_url, r.id);
+end $$;
+
+create or replace function public.reseller_del_portal(p_user text, p_pass text, p_id bigint) returns boolean
+language plpgsql security definer set search_path = public, extensions as $$
+declare r resellers := _reseller(p_user, p_pass);
+begin
+  delete from device_portals where id = p_id and (reseller_id = r.id or reseller_id is null);
+  return found;
+end $$;
+
+revoke all on function public._portal_list(text, text), public._portal_add(text, text, text, text, uuid)
+  from public, anon, authenticated;
+grant execute on function
+  public.app_portals(text, text),
+  public.admin_portals(text, text, text), public.admin_add_portal(text, text, text, text, text),
+  public.admin_del_portal(text, bigint),
+  public.reseller_portals(text, text, text, text),
+  public.reseller_add_portal(text, text, text, text, text, text),
+  public.reseller_del_portal(text, text, bigint)
+to anon, authenticated;

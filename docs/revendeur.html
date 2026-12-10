@@ -138,6 +138,25 @@
       </form>
     </div>
 
+
+    <div class="card">
+      <h2>Portail du client (Smart ZTR)</h2>
+      <p style="color:var(--muted);font-size:14px;margin:0 0 6px">Ajoutez le lien du portail avec la MAC du client : il apparaît dans son application sans rien taper.</p>
+      <form id="ptForm">
+        <label for="ptMac">Adresse MAC du client</label>
+        <div class="inline">
+          <input id="ptMac" class="mono" placeholder="00:1A:79:XX:XX:XX" autocomplete="off" required>
+          <button class="ghost" id="ptLoad" type="button">Voir</button>
+        </div>
+        <label for="ptName">Nom du portail</label>
+        <input id="ptName" placeholder="Mon serveur" autocomplete="off">
+        <label for="ptUrl">Lien du portail</label>
+        <input id="ptUrl" class="mono" placeholder="http://exemple.com:8080/c/" autocomplete="off" required>
+        <button class="primary" type="submit">Ajouter le portail</button>
+        <div class="msg" id="ptMsg"></div>
+      </form>
+      <div id="ptList" style="margin-top:12px"></div>
+    </div>
     <div class="card wide">
       <h2>Historique</h2>
       <div id="hist" style="overflow-x:auto"></div>
@@ -261,6 +280,43 @@ $('actForm').addEventListener('submit', async (e) => {
   if (q.get('app') && APPS[q.get('app')]) $('appSel').value = q.get('app');
   if (auth) enter().catch(() => { auth = null; store('reseller', null); });
 })();
+
+const AUTH = () => ({ p_user: auth.user, p_pass: auth.pass });
+const PFX = 'reseller';
+
+function renderPortals(list, mac) {
+  if (!list.length) { $('ptList').innerHTML = '<div class="empty">Aucun portail pour ' + esc(mac) + '</div>'; return; }
+  $('ptList').innerHTML = '<table><tr><th>Nom</th><th>Lien</th><th></th></tr>' +
+    list.map(p => `<tr><td>${esc(p.name)}</td><td class="mono" style="word-break:break-all">${esc(p.url)}</td>` +
+      `<td><button class="danger" data-id="${p.id}" type="button">Supprimer</button></td></tr>`).join('') + '</table>';
+  document.querySelectorAll('#ptList button').forEach(b => b.addEventListener('click', async () => {
+    if (!confirm('Supprimer ce portail ?')) return;
+    try { await rpc(PFX + '_del_portal', { ...AUTH(), p_id: parseInt(b.dataset.id, 10) }); loadPortals(); }
+    catch (e) { show($('ptMsg'), e.message); }
+  }));
+}
+async function loadPortals() {
+  const mac = normMac($('ptMac').value);
+  if (!mac) { show($('ptMsg'), 'Adresse MAC invalide'); return; }
+  $('ptMac').value = mac;
+  hide($('ptMsg'));
+  try { renderPortals(await rpc(PFX + '_portals', { ...AUTH(), p_app: 'smartztr', p_mac: mac }), mac); }
+  catch (e) { show($('ptMsg'), e.message); }
+}
+$('ptLoad').addEventListener('click', loadPortals);
+$('ptForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const mac = normMac($('ptMac').value);
+  if (!mac) { show($('ptMsg'), 'Adresse MAC invalide'); return; }
+  $('ptMac').value = mac;
+  try {
+    const list = await rpc(PFX + '_add_portal', { ...AUTH(), p_app: 'smartztr', p_mac: mac,
+      p_name: $('ptName').value, p_url: $('ptUrl').value });
+    renderPortals(list, mac);
+    $('ptUrl').value = '';
+    show($('ptMsg'), 'Portail ajouté ✔ Il apparaît dans l\'application du client (moins d\'une minute, ou au redémarrage).', 'ok');
+  } catch (err) { show($('ptMsg'), err.message); }
+});
 </script>
 </body>
 </html>

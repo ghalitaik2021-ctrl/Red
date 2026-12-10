@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -48,6 +50,8 @@ class _HomeScreenState extends State<HomeScreen> {
   String _mac = '';
   String? _loadedFor;
 
+  Timer? _poll;
+
   @override
   void initState() {
     super.initState();
@@ -55,6 +59,35 @@ class _HomeScreenState extends State<HomeScreen> {
       if (mounted) setState(() => _mac = m);
     });
     _loadCats();
+    // No portal yet: wait for the admin / reseller to add one remotely.
+    _poll = Timer.periodic(const Duration(seconds: 20), (_) => _checkRemote());
+  }
+
+  @override
+  void dispose() {
+    _poll?.cancel();
+    super.dispose();
+  }
+
+  bool _checking = false;
+
+  Future<void> _checkRemote() async {
+    if (_checking || Session.portal != null || !mounted) return;
+    if (ModalRoute.of(context)?.isCurrent != true) return;
+    _checking = true;
+    try {
+      final list = await Device.allPortals();
+      if (list.isNotEmpty && Session.portal == null) {
+        await Session.open(list.first);
+        if (!mounted) return;
+        setState(() {});
+        _loadCats();
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+            content: Text('Portail ajouté à distance : ${list.first.name}')));
+      }
+    } finally {
+      _checking = false;
+    }
   }
 
   bool get _connected => Session.stb != null && Session.error == null;

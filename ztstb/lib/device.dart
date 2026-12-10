@@ -154,29 +154,46 @@ class Device {
   }
 
   /// Portals added on the website for this MAC (falls back to cache).
-  static Future<List<Portal>> remotePortals() async {
+  static Future<List<dynamic>?> _rpc(String fn, Map<String, dynamic> body) async {
     try {
       final res = await http
           .post(
-            Uri.parse('$supabaseUrl/rest/v1/rpc/device_playlists'),
+            Uri.parse('$supabaseUrl/rest/v1/rpc/$fn'),
             headers: {
               'apikey': supabaseKey,
               'Content-Type': 'application/json',
             },
-            body: jsonEncode({'p_mac': await mac(), 'p_key': await key()}),
+            body: jsonEncode(body),
           )
           .timeout(const Duration(seconds: 15));
       if (res.statusCode >= 200 && res.statusCode < 300) {
         final text = utf8.decode(res.bodyBytes);
-        final list = _parse(text.isEmpty ? [] : jsonDecode(text), remote: true);
-        final p = await _prefs;
-        await p.setString('portals_remote',
-            jsonEncode(list.map((e) => e.toJson()).toList()));
-        return list;
+        final j = text.isEmpty ? [] : jsonDecode(text);
+        return j is List ? j : [];
       }
     } catch (_) {}
-    return cachedRemotePortals();
+    return null;
   }
+
+  /// Portals added remotely: by the admin / reseller panel (MAC only)
+  /// and by the customer website (MAC + key). Falls back to the cache.
+  static Future<List<Portal>> remotePortals() async {
+    final m = await mac();
+    final results = await Future.wait([
+      _rpc('app_portals', {'p_app': 'smartztr', 'p_mac': m}),
+      _rpc('device_playlists', {'p_mac': m, 'p_key': await key()}),
+    ]);
+    if (results.every((r) => r == null)) return cachedRemotePortals();
+    final list = <Portal>[
+      for (final r in results)
+        if (r != null) ..._parse(r, remote: true),
+    ];
+    final p = await _prefs;
+    await p.setString(
+        'portals_remote', jsonEncode(list.map((e) => e.toJson()).toList()));
+    return list;
+  }
+
 
   static Future<List<Portal>> allPortals({bool refresh = true}) async {
     final remote = refresh ? await remotePortals() : await cachedRemotePortals();
