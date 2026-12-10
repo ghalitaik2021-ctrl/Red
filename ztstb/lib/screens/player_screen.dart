@@ -56,6 +56,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
   int _retries = 0;
   bool _reconnecting = false;
   Duration _resumeAt = Duration.zero;
+  Duration _lastPos = Duration.zero;
+  DateTime _lastMove = DateTime.now();
   late int _i = widget.index;
   int _openId = 0;
   List<String> _urls = const [];
@@ -77,12 +79,25 @@ class _PlayerScreenState extends State<PlayerScreen> {
     ]);
     _errorSub = _player.stream.error.listen((e) {
       if (!mounted) return;
-      if (_u + 1 < _urls.length) {
-        _u++;
-        _player.open(Media(_urls[_u], httpHeaders: Stalker.streamHeaders));
-        return;
-      }
-      _reconnect();
+      // mpv also reports small non-fatal problems (a subtitle track, a
+      // codec it skips...). Only react if the video is really not moving.
+      final pos = _player.state.position;
+      Future.delayed(const Duration(seconds: 8), () {
+        if (!mounted || _reconnecting) return;
+        // Still loading: the watchdog decides if it is really stuck.
+        if (_player.state.buffering) return;
+        final moved = _player.state.position != pos;
+        if (moved && _player.state.position > Duration.zero) return;
+        if (_player.state.position > Duration.zero && _player.state.playing) {
+          return;
+        }
+        if (_u + 1 < _urls.length) {
+          _u++;
+          _player.open(Media(_urls[_u], httpHeaders: Stalker.streamHeaders));
+          return;
+        }
+        _reconnect();
+      });
     });
     // A live stream that "ends" means the connection dropped.
     _completedSub = _player.stream.completed.listen((done) {
@@ -92,12 +107,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
       } else {
         final d = _player.state.duration;
         final p = _player.state.position;
-        if (d > Duration.zero && d - p > const Duration(seconds: 30)) {
+        if (d > Duration.zero &&
+            p > Duration.zero &&
+            d - p > const Duration(seconds: 60)) {
           _reconnect();
         }
       }
     });
-    VideoQuality.apply(_player);
+    VideoQuality.apply(_player, live: widget.live);
     _heightSub = _player.stream.height.listen((h) {
       if (mounted && h != null && h != _videoHeight) {
         setState(() => _videoHeight = h);
@@ -106,19 +123,21 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _bufferingSub = _player.stream.buffering.listen((b) {
       _bufferingSince = b ? (_bufferingSince ?? DateTime.now()) : null;
     });
-    // Picture frozen on "loading" for too long: reconnect.
+    // Frozen picture: the position has not moved for a long time while it
+    // should be playing. Films get more time (big files load slower).
     _watchdog = Timer.periodic(const Duration(seconds: 4), (_) {
-      final since = _bufferingSince;
-      if (since != null &&
-          !_loading &&
-          !_reconnecting &&
-          DateTime.now().difference(since) > const Duration(seconds: 20)) {
-        _bufferingSince = null;
+      final pos = _player.state.position;
+      final now = DateTime.now();
+      if (pos != _lastPos || !_player.state.playing || _loading) {
+        _lastPos = pos;
+        _lastMove = now;
+      } else if (!_reconnecting &&
+          now.difference(_lastMove) >
+              Duration(seconds: widget.live ? 20 : 60)) {
+        _lastMove = now;
         _reconnect();
       }
-      if (!widget.live && _player.state.position > Duration.zero) {
-        _resumeAt = _player.state.position;
-      }
+      if (!widget.live && pos > Duration.zero) _resumeAt = pos;
     });
     _open();
   }
@@ -145,6 +164,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final id = ++_openId;
     _retryTimer?.cancel();
     _bufferingSince = null;
+    _lastMove = DateTime.now();
     if (!reconnect) {
       _retries = 0;
       _resumeAt = Duration.zero;

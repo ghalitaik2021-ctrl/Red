@@ -28,11 +28,13 @@ class VideoQuality {
       : const VideoControllerConfiguration();
 
   /// Bigger buffer (fewer freezes) + optional picture enhancement.
-  static Future<void> apply(Player player) async {
+  static Future<void> apply(Player player, {bool live = true}) async {
+    // Live channels: a bit more buffer against weak connections.
+    // Films: keep mpv's defaults (they worked well).
     final props = <String, String>{
-      'cache': 'yes',
-      'demuxer-max-bytes': '150MiB',
-      'demuxer-readahead-secs': '20',
+      if (live) 'cache': 'yes',
+      if (live) 'demuxer-max-bytes': '64MiB',
+      if (live) 'demuxer-readahead-secs': '10',
       'hls-bitrate': 'max',
     };
     if (enhanced) {
