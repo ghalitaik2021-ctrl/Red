@@ -1,0 +1,75 @@
+name: Build Smart ZTR M3U APK
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'ztstb/**'
+      - '.github/workflows/ztstb-m3u-apk.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ztstb
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Generate Android / iOS projects
+        run: flutter create --org com.ztstb --project-name ztstb --platforms android,ios .
+
+      - name: Configure Android
+        run: python3 tool/patch_android.py
+        env:
+          APP_LABEL: Smart ZTR M3U
+          APP_ID: com.ztstb.m3u
+          KEYSTORE_B64: ${{ secrets.ZT_KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ZT_KEYSTORE_PASSWORD }}
+
+      - run: flutter pub get
+
+      - name: App icon
+        run: dart run flutter_launcher_icons -f m3u_icons.yaml
+
+      - name: Build APK
+        run: flutter build apk --release --dart-define=MODE=m3u
+
+      - name: Rename APK
+        run: cp build/app/outputs/flutter-apk/app-release.apk SmartZTR-M3U.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SmartZTR-M3U
+          path: ztstb/SmartZTR-M3U.apk
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: smartztr-m3u-v1.0.${{ github.run_number }}
+          name: Smart ZTR M3U 1.0.${{ github.run_number }}
+          body: Téléchargez SmartZTR-M3U.apk et installez-le sur Android (téléphone, box ou Android TV).
+          files: ztstb/SmartZTR-M3U.apk
+
+      - name: Update fixed download link (Downloader code)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: smartztr-m3u-apk
+          name: Smart ZTR M3U – dernière version (lien fixe)
+          body: Lien fixe, toujours la dernière version. Utilisé pour le code Downloader.
+          files: ztstb/SmartZTR-M3U.apk
+          overwrite_files: true
+          make_latest: false

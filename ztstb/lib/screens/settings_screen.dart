@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
+import '../config.dart';
 import '../device.dart';
 import '../video_quality.dart';
 import '../stalker.dart';
@@ -47,8 +48,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
       _busy = false;
     });
     _toast(portals.isEmpty
-        ? 'Aucun portail pour cette MAC.'
-        : '${portals.length} portail(s).');
+        ? (isM3u ? 'Aucune liste pour cette MAC.' : 'Aucun portail pour cette MAC.')
+        : '${portals.length} ${isM3u ? 'liste(s)' : 'portail(s)'}.');
   }
 
   Future<void> _connect(Portal p) async {
@@ -74,7 +75,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       context: context,
       builder: (c) => AlertDialog(
         backgroundColor: kPanel,
-        title: const Text('Ajouter un portail'),
+        title: Text(isM3u ? 'Ajouter une liste M3U' : 'Ajouter un portail'),
         content: SizedBox(
           width: 460,
           child: Column(
@@ -89,9 +90,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
               TextField(
                 controller: url,
                 keyboardType: TextInputType.url,
-                decoration: const InputDecoration(
-                  labelText: 'Lien du portail',
-                  hintText: 'http://exemple.com:8080/c/',
+                maxLines: isM3u ? 3 : 1,
+                decoration: InputDecoration(
+                  labelText: isM3u ? 'Lien M3U' : 'Lien du portail',
+                  hintText: isM3u
+                      ? 'http://serveur:8080/get.php?username=…&password=…&type=m3u_plus'
+                      : 'http://exemple.com:8080/c/',
                 ),
               ),
             ],
@@ -112,7 +116,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final u = Stalker.normalize(url.text);
     if (ok != true || u.length < 12) return;
     final p = Portal(
-        name: name.text.trim().isEmpty ? 'Mon portail' : name.text.trim(),
+        name: name.text.trim().isEmpty
+            ? (isM3u ? 'Ma liste' : 'Mon portail')
+            : name.text.trim(),
         url: u);
     final local = await Device.localPortals();
     local.removeWhere((e) => Stalker.normalize(e.url) == u);
@@ -171,7 +177,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final qr = Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        const Text('Scannez pour modifier les portails',
+        Text(isM3u ? 'Scannez pour ajouter vos listes' : 'Scannez pour modifier les portails',
             style: TextStyle(color: kMuted, fontSize: 13)),
         const SizedBox(height: 10),
         if (_link.isNotEmpty)
@@ -232,7 +238,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           Row(
             children: [
               const Expanded(
-                child: Text('Portails',
+                child: Text(isM3u ? 'Listes M3U' : 'Portails',
                     style: TextStyle(
                         color: kText,
                         fontSize: 18,
@@ -266,7 +272,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
             const Padding(
               padding: EdgeInsets.symmetric(vertical: 12),
               child: Text(
-                  'Aucun portail. Ajoutez le lien ici, ou scannez le QR code pour l\'ajouter depuis votre téléphone.',
+                  isM3u
+                      ? 'Aucune liste. Ajoutez votre lien M3U ici, ou scannez le QR code pour l\'ajouter depuis votre téléphone.'
+                      : 'Aucun portail. Ajoutez le lien ici, ou scannez le QR code pour l\'ajouter depuis votre téléphone.',
                   style: TextStyle(color: kMuted)),
             ),
           for (final p in _portals)
@@ -311,7 +319,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
       context: context,
       builder: (c) => AlertDialog(
         backgroundColor: kPanel,
-        title: const Text('Supprimer ce portail ?'),
+        title: Text(isM3u ? 'Supprimer cette liste ?' : 'Supprimer ce portail ?'),
         content: Text(p.name),
         actions: [
           TextButton(
@@ -353,19 +361,23 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget _helpCard() {
     return StbPanel(
       padding: const EdgeInsets.all(16),
-      child: const Column(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Comment activer',
+          const Text('Comment activer',
               style: TextStyle(
                   color: kAccent, fontSize: 16, fontWeight: FontWeight.w700)),
-          SizedBox(height: 8),
+          const SizedBox(height: 8),
           Text(
-            '1. Ajoutez l\'adresse MAC ci-dessus sur votre serveur (portail).\n'
-            '2. Ajoutez le lien du portail : bouton « Ajouter », ou scannez le QR code.\n'
-            '3. Après le QR code, appuyez sur ⟳ puis choisissez le portail.\n'
-            'Appui long sur un portail ajouté ici pour le supprimer.',
-            style: TextStyle(color: kText, height: 1.5),
+            isM3u
+                ? '1. Ajoutez votre lien M3U : bouton « Ajouter », ou scannez le QR code.\n'
+                    '2. Après le QR code, appuyez sur ⟳ puis choisissez la liste.\n'
+                    'Appui long sur une liste ajoutée ici pour la supprimer.'
+                : '1. Ajoutez l\'adresse MAC ci-dessus sur votre serveur (portail).\n'
+                    '2. Ajoutez le lien du portail : bouton « Ajouter », ou scannez le QR code.\n'
+                    '3. Après le QR code, appuyez sur ⟳ puis choisissez le portail.\n'
+                    'Appui long sur un portail ajouté ici pour le supprimer.',
+            style: const TextStyle(color: kText, height: 1.5),
           ),
         ],
       ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../device.dart';
+import '../source.dart';
 import '../stalker.dart';
 import '../widgets/stb.dart';
 import 'player_screen.dart';
@@ -15,7 +16,7 @@ class ReplayScreen extends StatefulWidget {
 }
 
 class _ReplayScreenState extends State<ReplayScreen> {
-  final Stalker _stb = Session.stb!;
+  final Source _stb = Session.stb!;
   late final List<DateTime> _days;
   int _day = 0;
   bool _loading = true;

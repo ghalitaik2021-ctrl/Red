@@ -213,7 +213,7 @@ class Downloads extends ChangeNotifier {
       final file = File(t.path);
       var start = file.existsSync() ? file.lengthSync() : 0;
       final req = http.Request('GET', Uri.parse(url));
-      req.headers.addAll(Stalker.streamHeaders);
+      req.headers.addAll(Session.streamHeaders);
       if (start > 0) req.headers['Range'] = 'bytes=$start-';
       final res = await client.send(req).timeout(const Duration(seconds: 30));
       if (res.statusCode == 200) {

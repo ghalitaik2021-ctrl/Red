@@ -5,6 +5,8 @@ import 'dart:convert';
 import 'package:crypto/crypto.dart';
 import 'package:http/http.dart' as http;
 
+import 'source.dart';
+
 class StbException implements Exception {
   final String message;
   StbException(this.message);
@@ -118,7 +120,7 @@ class VodPage<T> {
 String _s(dynamic v) => v == null ? '' : v.toString();
 
 /// Client for MAG / Stalker / Ministra style portals (MAC authentication).
-class Stalker {
+class Stalker implements Source {
   final String portal;
   final String mac;
 

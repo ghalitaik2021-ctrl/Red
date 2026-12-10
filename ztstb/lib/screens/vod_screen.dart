@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../device.dart';
 import '../downloads.dart';
+import '../source.dart';
 import '../stalker.dart';
 import '../widgets/stb.dart';
 import 'player_screen.dart';
@@ -17,7 +18,7 @@ class VodScreen extends StatefulWidget {
 }
 
 class _VodScreenState extends State<VodScreen> {
-  final Stalker _stb = Session.stb!;
+  final Source _stb = Session.stb!;
   bool _loading = true;
   String? _error;
   List<Genre> _cats = [];
@@ -327,7 +328,7 @@ class _VodScreenState extends State<VodScreen> {
 
 class _DetailsDialog extends StatefulWidget {
   final VodItem item;
-  final Stalker stb;
+  final Source stb;
   const _DetailsDialog({required this.item, required this.stb});
 
   @override

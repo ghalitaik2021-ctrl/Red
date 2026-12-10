@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import '../config.dart';
+
 // Palette : bleu pétrole profond + ambre.
 const kBgTop = Color(0xFF061821);
 const kBgBottom = Color(0xFF0D3443);
@@ -43,6 +45,11 @@ class StbLogo extends StatelessWidget {
       TextSpan(children: [
         const TextSpan(text: 'Smart', style: TextStyle(color: kText)),
         const TextSpan(text: ' ZTR', style: TextStyle(color: kAccent)),
+        if (isM3u)
+          TextSpan(
+              text: ' M3U',
+              style: TextStyle(
+                  color: kText.withOpacity(0.85), fontSize: size * 0.6)),
       ]),
       style: TextStyle(
           fontSize: size, fontWeight: FontWeight.w900, letterSpacing: 2),

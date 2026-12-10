@@ -5,6 +5,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 
 import '../device.dart';
 import '../video_quality.dart';
+import '../source.dart';
 import '../stalker.dart';
 import '../widgets/stb.dart';
 import 'player_screen.dart';
@@ -23,7 +24,7 @@ class LiveScreen extends StatefulWidget {
 }
 
 class _LiveScreenState extends State<LiveScreen> {
-  final Stalker _stb = Session.stb!;
+  final Source _stb = Session.stb!;
   late final String _portal = Session.portal!.url;
 
   late final Player _pv = Player();
@@ -157,7 +158,7 @@ class _LiveScreenState extends State<LiveScreen> {
     try {
       final url = await _stb.link('itv', c.cmd);
       if (id != _previewId || !mounted) return;
-      await _pv.open(Media(url, httpHeaders: Stalker.streamHeaders));
+      await _pv.open(Media(url, httpHeaders: Session.streamHeaders));
     } catch (_) {}
     final epg = await _stb.shortEpg(c.id);
     if (id == _previewId && mounted) setState(() => _epg = epg);

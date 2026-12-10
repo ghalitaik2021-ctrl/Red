@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart' show MediaKit;
 
+import 'config.dart';
 import 'device.dart';
 import 'screens/home_screen.dart';
 import 'subscription.dart';
@@ -19,7 +20,7 @@ class StbApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
-        title: 'Smart ZTR',
+        title: appTitle,
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
           useMaterial3: true,
@@ -74,13 +75,13 @@ class _SplashScreenState extends State<SplashScreen> {
     final mac = await Device.mac();
     await VideoQuality.load();
     await Device.key();
-    final sub = await Subscription.check('smartztr', mac);
+    final sub = await Subscription.check(subscriptionAppId, mac);
     if (sub != null && sub.blocked) {
       if (!mounted) return;
       Navigator.of(context).pushReplacement(MaterialPageRoute(
         builder: (_) => ExpiredScreen(
           app: 'smartztr',
-          appName: 'Smart ZTR',
+          appName: appTitle,
           mac: mac,
           accent: kAccent,
           background: kBgTop,
@@ -89,13 +90,13 @@ class _SplashScreenState extends State<SplashScreen> {
       ));
       return;
     }
-    setState(() => _status = 'Recherche du portail...');
+    setState(() => _status = isM3u ? 'Recherche de la liste...' : 'Recherche du portail...');
     final portals = await Device.allPortals();
     if (portals.isNotEmpty) {
       final active = await Device.activeUrl();
       final p = portals.firstWhere((e) => e.url == active,
           orElse: () => portals.first);
-      if (mounted) setState(() => _status = 'Connexion au portail...');
+      if (mounted) setState(() => _status = isM3u ? 'Chargement de la liste...' : 'Connexion au portail...');
       await Session.open(p);
     }
     if (!mounted) return;

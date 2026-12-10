@@ -8,7 +8,10 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'config.dart';
+import 'source.dart';
 import 'stalker.dart';
+import 'xtream.dart';
 
 /// Same backend and website as ZTIPTV: the QR code / link opens the website
 /// already filled with this device's MAC + hidden key, to edit portals remotely.
@@ -180,7 +183,7 @@ class Device {
   static Future<List<Portal>> remotePortals() async {
     final m = await mac();
     final results = await Future.wait([
-      _rpc('app_portals', {'p_app': 'smartztr', 'p_mac': m}),
+      _rpc('app_portals', {'p_app': remoteAppId, 'p_mac': m}),
       _rpc('device_playlists', {'p_mac': m, 'p_key': await key()}),
     ]);
     if (results.every((r) => r == null)) return cachedRemotePortals();
@@ -229,7 +232,11 @@ class Device {
 /// The running session: active portal + connected client.
 class Session {
   static Portal? portal;
-  static Stalker? stb;
+  static Source? stb;
+
+  /// Headers for video requests (MAG box for portals, VLC for M3U).
+  static Map<String, String> get streamHeaders =>
+      isM3u ? XtreamSource.streamHeaders : Stalker.streamHeaders;
   static String? error;
   static String? account;
 
@@ -238,7 +245,8 @@ class Session {
     portal = p;
     error = null;
     account = null;
-    final client = Stalker(p.url, await Device.mac());
+    final Source client =
+        isM3u ? XtreamSource(p.url) : Stalker(p.url, await Device.mac());
     stb = client;
     await Device.setActiveUrl(p.url);
     try {

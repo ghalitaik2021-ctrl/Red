@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../config.dart';
 import '../device.dart';
 import '../stalker.dart';
 import '../subscription.dart';
@@ -83,7 +84,7 @@ class _HomeScreenState extends State<HomeScreen> {
         setState(() {});
         _loadCats();
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text('Portail ajouté à distance : ${list.first.name}')));
+            content: Text('${isM3u ? 'Liste ajoutée' : 'Portail ajouté'} à distance : ${list.first.name}')));
       }
     } finally {
       _checking = false;
@@ -168,8 +169,10 @@ class _HomeScreenState extends State<HomeScreen> {
     }
     if (!_connected) {
       final msg = Session.portal == null
-          ? 'Aucun portail. Ajoutez le lien du portail dans Paramètres.'
-          : 'Portail non connecté : ${Session.error}';
+          ? (isM3u
+              ? 'Aucune liste M3U. Ajoutez votre lien dans Paramètres.'
+              : 'Aucun portail. Ajoutez le lien du portail dans Paramètres.')
+          : 'Non connecté : ${Session.error}';
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
         ..showSnackBar(SnackBar(content: Text(msg)));
@@ -261,7 +264,7 @@ class _HomeScreenState extends State<HomeScreen> {
       if (t.kind == _Kind.exit) text = 'Fermer l\'application';
       if (t.kind == _Kind.downloads) text = 'Regarder sans Internet';
       if ((t.kind == _Kind.films || t.kind == _Kind.series) && !_connected) {
-        text = 'Portail non connecté';
+        text = 'Non connecté';
       }
       return SizedBox(
         height: rowH * 5 + 40 * scale,
@@ -429,7 +432,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _statusLine() {
     final p = Session.portal;
     final status = p == null
-        ? 'Aucun portail'
+        ? (isM3u ? 'Aucune liste M3U' : 'Aucun portail')
         : _connected
             ? p.name
             : 'Erreur : ${Session.error}';

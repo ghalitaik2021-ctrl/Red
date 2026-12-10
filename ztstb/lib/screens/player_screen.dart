@@ -93,7 +93,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         }
         if (_u + 1 < _urls.length) {
           _u++;
-          _player.open(Media(_urls[_u], httpHeaders: Stalker.streamHeaders));
+          _player.open(Media(_urls[_u], httpHeaders: Session.streamHeaders));
           return;
         }
         _reconnect();
@@ -183,7 +183,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       if (id != _openId || !mounted) return;
       _urls = urls;
       _u = 0;
-      await _player.open(Media(urls.first, httpHeaders: Stalker.streamHeaders));
+      await _player.open(Media(urls.first, httpHeaders: Session.streamHeaders));
       if (id != _openId || !mounted) return;
       setState(() => _loading = false);
       if (!widget.live && _resumeAt > Duration.zero) {

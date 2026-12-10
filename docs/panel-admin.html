@@ -172,9 +172,14 @@
 
 
     <div class="card">
-      <h2>Portail du client (Smart ZTR)</h2>
+      <h2>Portail / liste M3U du client</h2>
       <p style="color:var(--muted);font-size:14px;margin:0 0 6px">Ajoutez le lien du portail avec la MAC du client : il apparaît dans son application sans rien taper.</p>
       <form id="ptForm">
+        <label for="ptApp">Application</label>
+        <select id="ptApp">
+          <option value="smartztr">Smart ZTR (portail MAC)</option>
+          <option value="smartztrm3u">Smart ZTR M3U (lien M3U)</option>
+        </select>
         <label for="ptMac">Adresse MAC du client</label>
         <div class="inline">
           <input id="ptMac" class="mono" placeholder="00:1A:79:XX:XX:XX" autocomplete="off" required>
@@ -182,7 +187,7 @@
         </div>
         <label for="ptName">Nom du portail</label>
         <input id="ptName" placeholder="Mon serveur" autocomplete="off">
-        <label for="ptUrl">Lien du portail</label>
+        <label for="ptUrl">Lien du portail ou lien M3U</label>
         <input id="ptUrl" class="mono" placeholder="http://exemple.com:8080/c/" autocomplete="off" required>
         <button class="primary" type="submit">Ajouter le portail</button>
         <div class="msg" id="ptMsg"></div>
@@ -354,17 +359,18 @@ async function loadPortals() {
   if (!mac) { show($('ptMsg'), 'Adresse MAC invalide'); return; }
   $('ptMac').value = mac;
   hide($('ptMsg'));
-  try { renderPortals(await rpc(PFX + '_portals', { ...AUTH(), p_app: 'smartztr', p_mac: mac }), mac); }
+  try { renderPortals(await rpc(PFX + '_portals', { ...AUTH(), p_app: $('ptApp').value, p_mac: mac }), mac); }
   catch (e) { show($('ptMsg'), e.message); }
 }
 $('ptLoad').addEventListener('click', loadPortals);
+$('ptApp').addEventListener('change', () => { if (normMac($('ptMac').value)) loadPortals(); });
 $('ptForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const mac = normMac($('ptMac').value);
   if (!mac) { show($('ptMsg'), 'Adresse MAC invalide'); return; }
   $('ptMac').value = mac;
   try {
-    const list = await rpc(PFX + '_add_portal', { ...AUTH(), p_app: 'smartztr', p_mac: mac,
+    const list = await rpc(PFX + '_add_portal', { ...AUTH(), p_app: $('ptApp').value, p_mac: mac,
       p_name: $('ptName').value, p_url: $('ptUrl').value });
     renderPortals(list, mac);
     $('ptUrl').value = '';
