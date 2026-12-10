@@ -212,7 +212,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
     setState(() => _bar = true);
     _hide?.cancel();
     _hide = Timer(const Duration(seconds: 5), () {
-      if (mounted) setState(() => _bar = false);
+      if (!mounted) return;
+      if (!widget.live && !_player.state.playing) return; // paused: keep it
+      setState(() => _bar = false);
     });
   }
 
@@ -229,35 +231,84 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _player.seek(pos < Duration.zero ? Duration.zero : pos);
   }
 
+  int _repeat = 0;
+
   KeyEventResult _onKey(FocusNode node, KeyEvent e) {
-    if (e is! KeyDownEvent) return KeyEventResult.ignored;
+    if (e is! KeyDownEvent && e is! KeyRepeatEvent) {
+      if (e is KeyUpEvent) _repeat = 0;
+      return KeyEventResult.ignored;
+    }
+    final repeat = e is KeyRepeatEvent;
     final k = e.logicalKey;
-    if (k == LogicalKeyboardKey.channelUp ||
-        (widget.live && k == LogicalKeyboardKey.arrowUp)) {
-      _zap(-1);
-      return KeyEventResult.handled;
-    }
-    if (k == LogicalKeyboardKey.channelDown ||
-        (widget.live && k == LogicalKeyboardKey.arrowDown)) {
-      _zap(1);
-      return KeyEventResult.handled;
-    }
-    if (!widget.live && k == LogicalKeyboardKey.arrowRight) {
-      _seek(10);
-      _flash();
-      return KeyEventResult.handled;
-    }
-    if (!widget.live && k == LogicalKeyboardKey.arrowLeft) {
-      _seek(-10);
-      _flash();
-      return KeyEventResult.handled;
-    }
-    if (k == LogicalKeyboardKey.select ||
-        k == LogicalKeyboardKey.enter ||
-        k == LogicalKeyboardKey.mediaPlayPause) {
-      if (!widget.live) _player.playOrPause();
-      _flash();
-      return KeyEventResult.handled;
+    if (widget.live) {
+      if (repeat) return KeyEventResult.handled;
+      if (k == LogicalKeyboardKey.channelUp || k == LogicalKeyboardKey.arrowUp) {
+        _zap(-1);
+        return KeyEventResult.handled;
+      }
+      if (k == LogicalKeyboardKey.channelDown ||
+          k == LogicalKeyboardKey.arrowDown) {
+        _zap(1);
+        return KeyEventResult.handled;
+      }
+      if (k == LogicalKeyboardKey.select ||
+          k == LogicalKeyboardKey.enter ||
+          k == LogicalKeyboardKey.numpadEnter) {
+        _flash();
+        return KeyEventResult.handled;
+      }
+    } else {
+      // Films / series / replay: remote control like a DVD player.
+      _repeat = repeat ? _repeat + 1 : 0;
+      final step = _repeat > 20 ? 120 : _repeat > 8 ? 60 : _repeat > 2 ? 30 : 10;
+      if (k == LogicalKeyboardKey.arrowRight ||
+          k == LogicalKeyboardKey.mediaFastForward ||
+          k == LogicalKeyboardKey.mediaSkipForward ||
+          k == LogicalKeyboardKey.mediaTrackNext) {
+        _seek(step);
+        _flash();
+        return KeyEventResult.handled;
+      }
+      if (k == LogicalKeyboardKey.arrowLeft ||
+          k == LogicalKeyboardKey.mediaRewind ||
+          k == LogicalKeyboardKey.mediaSkipBackward ||
+          k == LogicalKeyboardKey.mediaTrackPrevious) {
+        _seek(-step);
+        _flash();
+        return KeyEventResult.handled;
+      }
+      if (repeat) return KeyEventResult.handled;
+      if (k == LogicalKeyboardKey.select ||
+          k == LogicalKeyboardKey.enter ||
+          k == LogicalKeyboardKey.numpadEnter ||
+          k == LogicalKeyboardKey.space ||
+          k == LogicalKeyboardKey.mediaPlayPause) {
+        _togglePlay();
+        return KeyEventResult.handled;
+      }
+      if (k == LogicalKeyboardKey.mediaPlay) {
+        _player.play();
+        _flash();
+        return KeyEventResult.handled;
+      }
+      if (k == LogicalKeyboardKey.mediaPause || k == LogicalKeyboardKey.mediaStop) {
+        _player.pause();
+        _flash();
+        return KeyEventResult.handled;
+      }
+      if (k == LogicalKeyboardKey.arrowUp || k == LogicalKeyboardKey.arrowDown) {
+        _flash();
+        return KeyEventResult.handled;
+      }
+      if (k == LogicalKeyboardKey.channelUp || k == LogicalKeyboardKey.pageUp) {
+        _zap(1); // next episode
+        return KeyEventResult.handled;
+      }
+      if (k == LogicalKeyboardKey.channelDown ||
+          k == LogicalKeyboardKey.pageDown) {
+        _zap(-1);
+        return KeyEventResult.handled;
+      }
     }
     if (k == LogicalKeyboardKey.contextMenu || k == LogicalKeyboardKey.info) {
       _tracks();
@@ -265,6 +316,152 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
     return KeyEventResult.ignored;
   }
+
+  double _speed = 1.0;
+  static const _speeds = [1.0, 1.25, 1.5, 2.0, 0.5, 0.75];
+
+  void _togglePlay() {
+    _player.playOrPause();
+    _flash();
+  }
+
+  void _nextSpeed() {
+    final i = _speeds.indexOf(_speed);
+    _speed = _speeds[(i + 1) % _speeds.length];
+    _player.setRate(_speed);
+    _flash();
+  }
+
+  static String _fmt(Duration d) {
+    final h = d.inHours;
+    final m = d.inMinutes.remainder(60).toString().padLeft(2, '0');
+    final s = d.inSeconds.remainder(60).toString().padLeft(2, '0');
+    return h > 0 ? '$h:$m:$s' : '$m:$s';
+  }
+
+  double? _dragging;
+
+  /// Play / pause, rewind, fast-forward, timeline and speed (films, series).
+  Widget _vodBar() {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(20, 30, 20, 14),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.bottomCenter,
+          end: Alignment.topCenter,
+          colors: [Colors.black, Colors.transparent],
+        ),
+      ),
+      child: StreamBuilder<Duration>(
+        stream: _player.stream.position,
+        builder: (context, _) {
+          final pos = _player.state.position;
+          final dur = _player.state.duration;
+          final max = dur.inMilliseconds > 0 ? dur.inMilliseconds.toDouble() : 1.0;
+          final value =
+              (_dragging ?? pos.inMilliseconds.toDouble()).clamp(0.0, max);
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  Text(_fmt(Duration(milliseconds: value.round())),
+                      style: const TextStyle(color: kText, fontSize: 13)),
+                  Expanded(
+                    child: SliderTheme(
+                      data: SliderTheme.of(context).copyWith(
+                        activeTrackColor: kAccent,
+                        inactiveTrackColor: Colors.white24,
+                        thumbColor: kAccent,
+                        overlayColor: kAccent.withOpacity(0.2),
+                        trackHeight: 4,
+                      ),
+                      child: Slider(
+                        value: value,
+                        max: max,
+                        onChangeStart: (v) {
+                          _hide?.cancel();
+                          setState(() => _dragging = v);
+                        },
+                        onChanged: (v) => setState(() => _dragging = v),
+                        onChangeEnd: (v) {
+                          _player.seek(Duration(milliseconds: v.round()));
+                          setState(() => _dragging = null);
+                          _flash();
+                        },
+                      ),
+                    ),
+                  ),
+                  Text(_fmt(dur),
+                      style: const TextStyle(color: kMuted, fontSize: 13)),
+                ],
+              ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  _ctl(Icons.replay_30, () {
+                    _seek(-30);
+                    _flash();
+                  }),
+                  _ctl(Icons.replay_10, () {
+                    _seek(-10);
+                    _flash();
+                  }),
+                  StreamBuilder<bool>(
+                    stream: _player.stream.playing,
+                    builder: (context, _) => _ctl(
+                      _player.state.playing
+                          ? Icons.pause_circle_filled
+                          : Icons.play_circle_fill,
+                      _togglePlay,
+                      size: 58,
+                      color: kAccent,
+                    ),
+                  ),
+                  _ctl(Icons.forward_10, () {
+                    _seek(10);
+                    _flash();
+                  }),
+                  _ctl(Icons.forward_30, () {
+                    _seek(30);
+                    _flash();
+                  }),
+                  const SizedBox(width: 18),
+                  TextButton(
+                    onPressed: _nextSpeed,
+                    style: TextButton.styleFrom(
+                      foregroundColor: kText,
+                      side: const BorderSide(color: Colors.white38),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 8),
+                    ),
+                    child: Text(
+                        'Vitesse ${_speed == _speed.roundToDouble() ? _speed.toStringAsFixed(0) : _speed.toString()}x',
+                        style: const TextStyle(fontWeight: FontWeight.w700)),
+                  ),
+                ],
+              ),
+              const Text(
+                'Télécommande : OK = pause/lecture · ◀ ▶ = reculer/avancer (maintenir pour aller plus vite)',
+                style: TextStyle(color: Colors.white54, fontSize: 11),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _ctl(IconData icon, VoidCallback onTap,
+          {double size = 38, Color color = kText}) =>
+      IconButton(
+        iconSize: size,
+        color: color,
+        focusColor: kAccent.withOpacity(0.3),
+        icon: Icon(icon),
+        onPressed: onTap,
+      );
+
 
   String _trackLabel(String id, String? title, String? lang) {
     if (id == 'auto') return 'Automatique';
@@ -360,7 +557,26 @@ class _PlayerScreenState extends State<PlayerScreen> {
                           controller: _controller,
                           controls: NoVideoControls),
                     )
-                  : Video(controller: _controller),
+                  : GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: () {
+                        if (_bar) {
+                          _hide?.cancel();
+                          setState(() => _bar = false);
+                        } else {
+                          _flash();
+                        }
+                      },
+                      onDoubleTapDown: (d) {
+                        final w = MediaQuery.of(context).size.width;
+                        _seek(d.localPosition.dx < w / 2 ? -10 : 10);
+                        _flash();
+                      },
+                      onDoubleTap: () {},
+                      child: Video(
+                          controller: _controller,
+                          controls: NoVideoControls),
+                    ),
             ),
             if (_loading && !_reconnecting)
               const Positioned.fill(child: StbLoading()),
@@ -401,11 +617,19 @@ class _PlayerScreenState extends State<PlayerScreen> {
             // Top bar
             AnimatedPositioned(
               duration: const Duration(milliseconds: 220),
-              top: _bar || !widget.live ? 0 : -80,
+              top: _bar ? 0 : -80,
               left: 0,
               right: 0,
               child: _topBar(),
             ),
+            if (!widget.live)
+              AnimatedPositioned(
+                duration: const Duration(milliseconds: 220),
+                bottom: _bar ? 0 : -190,
+                left: 0,
+                right: 0,
+                child: _vodBar(),
+              ),
             if (widget.live)
               AnimatedPositioned(
                 duration: const Duration(milliseconds: 220),
