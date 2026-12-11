@@ -107,7 +107,7 @@ try{Object.assign(cfg,JSON.parse(localStorage.getItem('ztt')||'{}'))}catch(e){}
 const saveCfg=()=>{try{localStorage.setItem('ztt',JSON.stringify(cfg))}catch(e){}};
 cfg.my='dar';cfg.his='es';
 /* self-update: always load the newest version */
-const APP_V=14;
+const APP_V=15;
 async function checkUpdate(){try{
   const r=await fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'});const t=await r.text();
   const m=/const APP_V=(\d+);/.exec(t);if(m&&+m[1]>APP_V&&!on)location.replace(location.pathname+'?v='+m[1]);
@@ -215,20 +215,22 @@ function addBubble(side,tr,heard,lang){
 }
 const msg=t=>{$('msg').textContent=t||''};
 const NB=window.MNShare||null;
-function addActions(d,tr,lang){
+function addActions(d,tr,lang,pcm){
   if(!NB)return;const w=document.createElement('div');w.className='acts';
   const b1=document.createElement('button');b1.type='button';b1.textContent=T('waText');b1.onclick=()=>{try{NB.shareText(tr)}catch(e){}};
-  const b2=document.createElement('button');b2.type='button';b2.textContent=T('waVoice');b2.onclick=()=>shareVoiceMale(tr,lang,b2);
+  const b2=document.createElement('button');b2.type='button';b2.textContent=T('waVoice');b2.onclick=()=>shareVoiceMale(tr,lang,b2,pcm);
   w.append(b1,b2);d.append(w);
 }
 const VOICE='Charon',TTS_MODELS=['gemini-3.1-flash-tts-preview','gemini-2.5-flash-preview-tts'];
 async function geminiTTS(text,lang){
   const how=lang==='dar'?'Read the following text aloud, completely and word for word, in Moroccan Darija with a natural Moroccan accent:\n':lang==='es'?'Read the following text aloud, completely and word for word, in natural Spanish:\n':'Read the following text aloud, completely and word for word:\n';
   for(const m of TTS_MODELS){
-    const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':cfg.key},
-      body:JSON.stringify({contents:[{parts:[{text:how+text}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:VOICE}}}}})});
-    if(!r.ok)continue;
-    const j=await r.json();const ps=((j.candidates||[])[0]?.content?.parts||[]).filter(x=>x.inlineData&&x.inlineData.data);
+    const ac=new AbortController();const tm=setTimeout(()=>ac.abort(),20000);let r;
+    try{r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':cfg.key},
+      body:JSON.stringify({contents:[{parts:[{text:how+text}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:VOICE}}}}})})}
+    catch(e){clearTimeout(tm);if(e&&e.name==='AbortError')throw e;continue}
+    if(!r.ok){clearTimeout(tm);continue}
+    let j;try{j=await r.json()}catch(e){clearTimeout(tm);throw e}clearTimeout(tm);const ps=((j.candidates||[])[0]?.content?.parts||[]).filter(x=>x.inlineData&&x.inlineData.data);
     if(!ps.length)continue;
     let bin='';for(const q of ps)bin+=atob(q.inlineData.data);
     const n=bin.length>>1;if(n<2400)continue;const pcm=new Int16Array(n);
@@ -243,11 +245,14 @@ function pcmToWavB64(pcm,rate){
   dv.setUint32(24,rate,true);dv.setUint32(28,rate*2,true);dv.setUint16(32,2,true);dv.setUint16(34,16,true);w(36,'data');dv.setUint32(40,pcm.length*2,true);
   new Int16Array(buf,44).set(pcm);const u8=new Uint8Array(buf);let b='';for(let i=0;i<u8.length;i+=0x8000)b+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));return btoa(b);
 }
-async function shareVoiceMale(tr,lang,btn){
+async function shareVoiceMale(tr,lang,btn,pcm){
   if(btn.disabled)return;btn.disabled=true;const old=btn.textContent;btn.textContent=T('mkVoice');
   try{
     if(typeof NB.shareWav!=='function')throw new Error('old');
-    const wav=await geminiTTS(tr,lang);NB.shareWav(wav);
+    let wav;
+    if(pcm&&pcm.length){let n=0;for(const c of pcm)n+=c.length;const all=new Int16Array(n);let o=0;for(const c of pcm){all.set(c,o);o+=c.length}wav=pcmToWavB64(all,pcm.rate||24000)}
+    else wav=await geminiTTS(tr,lang);
+    NB.shareWav(wav);
   }catch(e){try{NB.shareVoice(tr,L[lang].tts)}catch(_){}}
   btn.disabled=false;btn.textContent=old;
 }
@@ -373,7 +378,7 @@ function liveConnect(){
   if(!cfg.key||!useLive()||live)return;
   const model=LIVE_MODELS[liveMi%LIVE_MODELS.length];
   let ws;try{ws=new WebSocket('wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key='+encodeURIComponent(cfg.key))}catch(e){liveFail=99;setState();return}
-  const me={ws,ready:false,model,inT:'',outT:'',bub:null};live=me;setState();
+  const me={ws,ready:false,model,inT:'',outT:'',bub:null,pcm:[]};live=me;setState();
   ws.onopen=()=>ws.send(JSON.stringify({setup:{model:'models/'+model,generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:VOICE}}}},
     systemInstruction:{parts:[{text:liveRules()}]},inputAudioTranscription:{},outputAudioTranscription:{}}}));
   ws.onmessage=async ev=>{let d=ev.data;if(typeof d!=='string'){try{d=await d.text()}catch(e){return}}
@@ -384,8 +389,8 @@ function liveConnect(){
     if(sc.inputTranscription&&sc.inputTranscription.text)me.inT+=sc.inputTranscription.text;
     if(sc.outputTranscription&&sc.outputTranscription.text){me.outT+=sc.outputTranscription.text;showLive(me)}
     const parts=(sc.modelTurn&&sc.modelTurn.parts)||[];
-    for(const p of parts){const id=p.inlineData;if(id&&id.data)playPcm(id.data,rateOf(id.mimeType))}
-    if(sc.turnComplete){showLive(me);if(me.bub){const o2=me.outT.trim(),ar2=/[\u0600-\u06FF]/.test(o2);addActions(me.bub.d,o2,ar2?cfg.my:cfg.his)}me.inT='';me.outT='';me.bub=null}
+    for(const p of parts){const id=p.inlineData;if(id&&id.data){const rt=rateOf(id.mimeType);playPcm(id.data,rt);try{const bn=atob(id.data),k=bn.length>>1,a=new Int16Array(k);for(let i=0;i<k;i++){let v=bn.charCodeAt(2*i)|(bn.charCodeAt(2*i+1)<<8);if(v>32767)v-=65536;a[i]=v}me.pcm.push(a);me.pcm.rate=rt}catch(e){}}}
+    if(sc.turnComplete){showLive(me);if(me.bub){const o2=me.outT.trim(),ar2=/[\u0600-\u06FF]/.test(o2);addActions(me.bub.d,o2,ar2?cfg.my:cfg.his,me.pcm)}me.inT='';me.outT='';me.bub=null;me.pcm=[]}
   };
   ws.onerror=()=>{};
   ws.onclose=ev=>{const was=me.ready;if(live===me)live=null;
@@ -419,7 +424,7 @@ function showLive(me){
   const ar=/[؀-ۿ]/.test(out),lang=ar?cfg.my:cfg.his;
   if(!me.bub){$('empty')?.remove();const d=document.createElement('div');d.className='b '+(ar?'him':'me');
     const t=document.createElement('div');t.className='tr';const s2=document.createElement('div');s2.className='src';d.append(t,s2);$('log').append(d);me.bub={d,t,s2}}
-  me.bub.t.textContent=out;me.bub.t.dir=L[lang].dir;me.bub.s2.textContent=me.inT.trim();$('log').scrollTop=1e9;
+  me.bub.t.textContent=out;me.bub.t.dir=L[lang].dir;me.bub.s2.textContent=ar?me.inT.trim():'';$('log').scrollTop=1e9;
 }
 
 function toWav(chunks,sr){
