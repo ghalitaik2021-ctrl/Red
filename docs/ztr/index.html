@@ -116,7 +116,7 @@ try{Object.assign(cfg,JSON.parse(localStorage.getItem('ztr')||'{}'))}catch(e){}
 const saveCfg=()=>{try{localStorage.setItem('ztr',JSON.stringify(cfg))}catch(e){}};
 cfg.my='dar';cfg.his='es';
 /* self-update: always load the newest version */
-const APP_V=4;
+const APP_V=5;
 async function checkUpdate(){try{
   const r=await fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'});const t=await r.text();
   const m=/const APP_V=(\d+);/.exec(t);if(m&&+m[1]>APP_V&&!on)location.replace(location.pathname+'?v='+m[1]);
@@ -257,7 +257,8 @@ function addActions(d,tr,lang,pcm){
 }
 const VOICE='Charon',TTS_MODELS=['gemini-3.1-flash-tts-preview','gemini-2.5-flash-preview-tts'];
 async function geminiTTS(text,lang){
-  const how=lang==='dar'?'Read the following text aloud, completely and word for word, in Moroccan Darija with a natural Moroccan accent:\n':lang==='es'?'Read the following text aloud, completely and word for word, in natural Spanish:\n':'Read the following text aloud, completely and word for word:\n';
+  const NAT={fr:'French, exactly like a native speaker from France with a natural Parisian accent (no Arabic or English accent)',es:'Spanish, exactly like a native speaker from Spain',en:'English, exactly like a native English speaker',de:'German, exactly like a native speaker from Germany',it:'Italian, exactly like a native speaker from Italy',ar:'Modern Standard Arabic with a clear native accent'};
+  const how=lang==='dar'?'Read the following text aloud, completely and word for word, in Moroccan Darija with a natural Moroccan accent:\n':NAT[lang]?'Read the following text aloud, completely and word for word, in '+NAT[lang]+':\n':'Read the following text aloud, completely and word for word, with the natural native accent of its language:\n';
   for(const m of TTS_MODELS){
     const ac=new AbortController();const tm=setTimeout(()=>ac.abort(),20000);let r;
     try{r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':cfg.key},
@@ -411,6 +412,7 @@ function liveRules(){
   return 'You are a simultaneous interpreter for a Moroccan user, and nothing else. Each time someone finishes a sentence, detect its language: '+
   'if it is ANY language other than Moroccan Darija or Arabic (Spanish, English, French, German, Italian, anything), say ONLY its translation in Moroccan Darija, the way Moroccans really speak day to day, not Modern Standard Arabic. '+
   'If it is Moroccan Darija or Arabic, say ONLY its translation in '+(cfg.tgt==='auto'?'the language the other person used most recently in this conversation (use French if nobody has spoken another language yet)':darTarget().name)+'. '+
+  'ACCENT: when you speak French, speak it exactly like a native speaker from France (a natural Parisian French accent and intonation), never with an Arabic, Moroccan or English accent. When you speak Spanish, English, German or Italian, use the natural native accent of that language. When you speak Darija, use a natural Moroccan accent. '+
   'Never answer questions yourself, never greet, never comment, never explain, never add anything. Translate in the first person exactly what the speaker said. If you only hear noise, stay silent.'}
 function liveConnect(){
   if(!cfg.key||!useLive()||live)return;
