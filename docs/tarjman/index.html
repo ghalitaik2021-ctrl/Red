@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>ZT Tarjman</title>
+<style>
+:root{--bg:#0f3b33;--card:#ffffff;--soft:#f4efe4;--ink:#10201d;--mute:#5b6b67;--acc:#f2b134;--rec:#e5483b;--line:#dcd6c8}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--soft);color:var(--ink);font:17px/1.5 "Segoe UI",Roboto,Tahoma,system-ui,sans-serif;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+button,select,input{font:inherit;color:inherit}
+header{background:var(--bg);color:#fff;display:flex;align-items:center;justify-content:space-between;padding:12px 16px}
+header h1{margin:0;font-size:20px;color:var(--acc)}
+header button{background:transparent;border:1px solid #ffffff66;color:#fff;border-radius:10px;height:40px;padding:0 12px;cursor:pointer}
+.top{background:var(--bg);color:#fff;padding:8px 16px 22px;display:flex;flex-direction:column;align-items:center;gap:10px}
+.langs{font-size:15px;color:#cfe1dc}
+#orb{width:150px;height:150px;border-radius:50%;border:0;background:#ffffff1f;color:#fff;font-size:19px;font-weight:700;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;transition:transform .1s}
+#orb svg{width:44px;height:44px}
+#orb.listen{background:#1f7a5c}
+#orb.talk{background:var(--rec);animation:p 1s infinite}
+#orb.work{background:#8a6a1c}
+#orb.speak{background:#2d5fa8}
+@keyframes p{50%{box-shadow:0 0 0 14px #e5483b44}}
+#meter{width:150px;height:6px;border-radius:3px;background:#ffffff22;overflow:hidden}
+#meter i{display:block;height:100%;width:0;background:var(--acc)}
+#msg{font-size:14px;color:#ffd98a;text-align:center;min-height:20px;margin:0}
+main{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
+.b{max-width:88%;background:var(--card);border-radius:16px;padding:10px 14px;box-shadow:0 1px 2px #0002}
+.b.me{align-self:flex-start;border-top-right-radius:4px}
+.b.him{align-self:flex-end;background:#e2f1ec;border-top-left-radius:4px}
+.b .tr{font-size:22px;font-weight:700;line-height:1.35}
+.b .src{font-size:14px;color:var(--mute);margin-top:4px}
+.b button{border:0;background:transparent;color:var(--bg);font-size:14px;cursor:pointer;padding:6px 0 0}
+.empty{color:var(--mute);text-align:center;margin:auto;font-size:16px}
+form.type{display:flex;gap:8px;padding:10px 14px;background:var(--card);border-top:1px solid var(--line)}
+form.type input{flex:1;height:46px;border:1px solid var(--line);border-radius:12px;padding:0 12px;font-size:16px}
+form.type button{height:46px;border:0;border-radius:12px;padding:0 16px;background:var(--acc);font-weight:700;cursor:pointer}
+dialog{border:0;border-radius:18px;padding:0;width:min(520px,94vw);max-height:92vh}
+dialog form{padding:18px;display:flex;flex-direction:column;gap:12px}
+dialog h2{margin:0;font-size:20px}
+dialog label{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:15px}
+dialog input,dialog select{height:46px;border:1px solid var(--line);border-radius:10px;padding:0 10px;font-size:16px;font-weight:400}
+dialog .row{display:flex;gap:10px}
+dialog .row>*{flex:1}
+dialog .btn{height:48px;border:0;border-radius:12px;font-weight:700;cursor:pointer}
+dialog .ok{background:var(--bg);color:#fff}
+dialog .sec{background:var(--soft)}
+.help{background:var(--soft);border-radius:12px;padding:10px 14px;font-size:14px}
+.help ol{margin:6px 0;padding-inline-start:20px}
+#keyState{font-size:14px;min-height:20px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header><h1>ZT ترجمان <small style="font-size:12px;color:#cfe1dc">v7</small></h1><button id="gear">⚙ الإعدادات</button></header>
+<div class="top">
+  <div class="langs" id="langs"></div>
+  <button id="orb" aria-label="بدا"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 15a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v7a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V22h2v-3.1a7 7 0 0 0 6-6.9h-2Z"/></svg><span id="orbTxt">ضغط باش تبدا</span></button>
+  <div style="display:flex;align-items:center;gap:10px"><div id="meter"><i id="lvl"></i></div><button id="pause" type="button" style="height:36px;border-radius:18px;border:1px solid #ffffff66;background:transparent;color:#fff;padding:0 12px;font-size:14px">⏸ وقف</button></div>
+  <p id="msg"></p>
+  <div id="dbg" dir="ltr" style="font-size:12px;color:#cfe1dc;text-align:center"></div>
+  <button id="play" type="button" style="display:none;height:34px;border-radius:17px;border:1px solid #ffffff66;background:transparent;color:#fff;padding:0 12px;font-size:14px">🔁 سمع آخر تسجيل</button>
+</div>
+<main id="log"><p class="empty" id="empty">حطو التليفون بيناتكم. كل واحد يهضر بلغتو، والتطبيق كيسمع بوحدو، كيترجم، ويقول الترجمة بالصوت. إلا ما شدش الهضرة بوحدو، ضغط على الدائرة، هضر، وعاود ضغط ملي تسالي.</p></main>
+<form class="type" id="typeForm"><input id="typeIn" placeholder="ولا كتب هنا (بأي لغة)…"><button>ترجم</button></form>
+
+<dialog id="dlg"><form method="dialog" id="setForm">
+  <h2>الإعدادات</h2>
+  <label>مفتاح Gemini (API key)<input id="key" autocomplete="off" spellcheck="false" placeholder="AIza…" dir="ltr"></label>
+  <div id="keyState"></div>
+  <div class="help"><b>كيفاش تجيب المفتاح (فابور):</b><ol>
+    <li>حل الموقع <b dir="ltr">aistudio.google.com/apikey</b></li>
+    <li>دخل بحساب Gmail ديالك</li>
+    <li>ضغط على <b dir="ltr">Create API key</b></li>
+    <li>كوبي المفتاح (كيبدا بـ <span dir="ltr">AIza</span>) وحطو هنا</li></ol></div>
+  <div class="row">
+    <label>أنا كنهضر<select id="myLang"><option value="dar">الدارجة</option><option value="fr">Français</option></select></label>
+    <label>هو كيهضر<select id="hisLang"><option value="es">Español</option><option value="en">English</option></select></label>
+  </div>
+  <label>حساسية الميكرو (إلا كان الصداع نقصها)<input id="sens" type="range" min="1" max="10" step="1"></label>
+  <label>النموذج (Model)<input id="model" dir="ltr" spellcheck="false"></label>
+  <div class="row"><button type="button" class="btn sec" id="test">جرب المفتاح</button><button class="btn ok" id="saveBtn">حفظ</button></div>
+</form></dialog>
+
+
+<script>
+{
+const L={
+  dar:{name:'الدارجة',en:'Moroccan Darija',tts:'ar-MA',alt:'ar',dir:'rtl'},
+  fr:{name:'Français',en:'French',tts:'fr-FR',alt:'fr',dir:'ltr'},
+  es:{name:'Español',en:'Spanish',tts:'es-ES',alt:'es',dir:'ltr'},
+  en:{name:'English',en:'English',tts:'en-US',alt:'en',dir:'ltr'}
+};
+const DEF_MODELS=['gemini-3.1-flash-lite','gemini-flash-lite-latest','gemini-2.5-flash-lite','gemini-flash-latest'];
+const $=id=>document.getElementById(id);
+const cfg={key:'',my:'dar',his:'es',sens:5,model:''};
+try{Object.assign(cfg,JSON.parse(localStorage.getItem('ztt')||'{}'))}catch(e){}
+const saveCfg=()=>{try{localStorage.setItem('ztt',JSON.stringify(cfg))}catch(e){}};
+const showLangs=()=>{$('langs').textContent=L[cfg.my].name+'  ⇄  '+L[cfg.his].name};
+showLangs();
+
+/* ---------- settings ---------- */
+const dlg=$('dlg');
+function openSet(){$('key').value=cfg.key;$('myLang').value=cfg.my;$('hisLang').value=cfg.his;$('sens').value=cfg.sens;$('model').value=cfg.model;$('model').placeholder=DEF_MODELS[0];$('keyState').textContent='';dlg.showModal()}
+$('gear').onclick=openSet;
+function readSet(){cfg.key=$('key').value.trim();cfg.my=$('myLang').value;cfg.his=$('hisLang').value;cfg.sens=+$('sens').value;cfg.model=$('model').value.trim();saveCfg();showLangs()}
+$('saveBtn').onclick=()=>{readSet()};
+$('test').onclick=async()=>{readSet();$('keyState').textContent='كنجرب…';
+  try{const r=await gemini([{text:'Reply with JSON {"ok":true}'}]);$('keyState').textContent=r&&r.ok?'✅ المفتاح خدام':'✅ المفتاح خدام'}
+  catch(e){$('keyState').textContent='❌ '+e.message}};
+if(!cfg.key)setTimeout(openSet,300);
+else setTimeout(()=>startMic(),600);
+dlg.addEventListener('close',()=>{if(cfg.key&&!on)startMic()});
+
+/* ---------- Gemini ---------- */
+let goodModel='',lastMs=0;const noThink={};
+async function gemini(parts){
+  if(!cfg.key)throw new Error('ما حطيتيش المفتاح فالإعدادات');
+  const list=goodModel?[goodModel]:(cfg.model?[cfg.model,...DEF_MODELS]:DEF_MODELS);
+  let last;
+  for(const m of list){
+    const gc={responseMimeType:'application/json',temperature:0.2};
+    if(!noThink[m]){
+      if(/gemini-2\.5/.test(m))gc.thinkingConfig={thinkingBudget:0};
+      else gc.thinkingConfig={thinkingLevel:'minimal'};
+    }
+    const t0=Date.now();
+    const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(m)+':generateContent',{
+      method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':cfg.key},
+      body:JSON.stringify({contents:[{role:'user',parts}],generationConfig:gc})});
+    if(res.status===404){last=new Error('النموذج '+m+' ما كاينش');continue}
+    if(res.status===400&&gc.thinkingConfig){let t='';try{t=(await res.clone().json()).error.message}catch(e){}
+      if(/think/i.test(t)){noThink[m]=true;return gemini(parts)}}
+    if(!res.ok){let t='';try{t=(await res.json()).error.message}catch(e){}
+      if(res.status===400&&/API key/i.test(t))throw new Error('المفتاح غالط');
+      if(res.status===429)throw new Error('بزاف ديال الطلبات، تسنى دقيقة');
+      last=new Error('مشكل '+res.status+' '+t);continue}
+    goodModel=m;lastMs=Date.now()-t0;
+    const j=await res.json();
+    const txt=((j.candidates||[])[0]?.content?.parts||[]).map(p=>p.text||'').join('');
+    try{return JSON.parse(txt.replace(/^```(json)?|```$/g,'').trim())}catch(e){throw new Error('جواب ماشي مفهوم')}
+  }
+  throw last||new Error('ما لقيتش نموذج خدام');
+}
+function rules(){
+  const A=L[cfg.my],B=L[cfg.his];
+  const dar=' When writing Moroccan Darija, write it the way Moroccans really speak day to day (words like شنو، واش، بغيت، دابا، فين، مزيان), in Arabic script, NOT Modern Standard Arabic.';
+  return 'Two people are talking face to face through you, a live interpreter. Person A speaks Moroccan Darija or French (or a mix). Person B speaks Spanish or English. '+
+  'Work out who is speaking from the language: Darija, Arabic or French means person A; Spanish or English means person B. '+
+  'If it is person A, translate what they said into '+B.en+'. If it is person B, translate it into '+A.en+'.'+dar+
+  ' Keep the translation natural, spoken and short, same meaning and politeness. Do not add anything. '+
+  'Even if the audio is quiet, short, unclear or has background noise, do your best to understand the words. Use speaker "none" ONLY if there are no spoken words at all. '+
+  'Reply with JSON only: {"speaker":"A"|"B"|"none","heard":"what was said, in its original language","translation":"the translation"}';
+}
+
+/* ---------- speech out ---------- */
+const Cap=window.Capacitor;
+let nativeTTS=null;
+try{
+  const isAndroid=!!window.androidBridge||!!(Cap&&Cap.getPlatform&&Cap.getPlatform()==='android');
+  if(isAndroid&&Cap){
+    if(typeof Cap.nativePromise==='function')nativeTTS={speak:o=>Cap.nativePromise('TextToSpeech','speak',o)};
+    else if(typeof Cap.registerPlugin==='function')nativeTTS=Cap.registerPlugin('TextToSpeech');
+  }
+}catch(e){nativeTTS=null}
+let speaking=false;
+function pickVoice(lang){
+  try{const vs=speechSynthesis.getVoices(),l=L[lang];
+    return vs.find(v=>v.lang===l.tts&&/natural|online/i.test(v.name))||vs.find(v=>v.lang===l.tts)||vs.find(v=>v.lang&&v.lang.toLowerCase().startsWith(l.alt))}catch(e){return null}
+}
+try{speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>{}}catch(e){}
+async function speak(text,lang){
+  speaking=true;setState();
+  try{
+    if(nativeTTS){
+      try{await nativeTTS.speak({text,lang:L[lang].tts,rate:1.0,pitch:1.0,volume:1.0,category:'playback'})}
+      catch(e){await nativeTTS.speak({text,lang:L[lang].alt,rate:1.0,pitch:1.0,volume:1.0,category:'playback'})}
+    }else{
+      await new Promise(res=>{const u=new SpeechSynthesisUtterance(text);u.lang=L[lang].tts;const v=pickVoice(lang);if(v){u.voice=v;u.lang=v.lang}
+        u.onend=u.onerror=res;speechSynthesis.cancel();speechSynthesis.speak(u);setTimeout(res,30000)});
+    }
+  }catch(e){msg('ما قدرش يقرا بالصوت: ثبت صوت '+L[lang].name+' فالتليفون')}
+  await new Promise(r=>setTimeout(r,350));
+  speaking=false;resetVad();setState();
+}
+
+/* ---------- conversation log ---------- */
+function addBubble(side,tr,heard,lang){
+  $('empty')?.remove();
+  const d=document.createElement('div');d.className='b '+side;
+  const t=document.createElement('div');t.className='tr';t.textContent=tr;t.dir=L[lang].dir;
+  const s=document.createElement('div');s.className='src';s.textContent=heard;
+  const r=document.createElement('button');r.type='button';r.textContent='🔊 عاود';r.onclick=()=>{if(!speaking)queueSpeak(tr,lang)};
+  d.append(t,s,r);$('log').append(d);$('log').scrollTop=1e9;
+}
+const msg=t=>{$('msg').textContent=t||''};
+const D={peak:0,segs:0,last:'-'};let lastWav='';
+const dbg=()=>{$('dbg').textContent='mic '+(D.peak*1000|0)+' · seg '+D.segs+' · '+D.last};
+$('play').onclick=()=>{if(!lastWav)return;try{const a=new Audio('data:audio/wav;base64,'+lastWav);a.play().catch(()=>{})}catch(e){}};
+
+/* ---------- processing queue ---------- */
+const jobs=[];let working=false;
+async function pump(){
+  if(working)return;working=true;
+  while(jobs.length){
+    const job=jobs.shift();setState();if(job.wav)msg('');
+    try{
+      const parts=job.wav?[{inline_data:{mime_type:'audio/wav',data:job.wav}},{text:rules()}]:[{text:rules()+'\n\nThe text (typed, not audio): """'+job.text+'"""'}];
+      let r=await gemini(parts);
+      if(job.wav){D.last=(lastMs/1000).toFixed(1)+'s '+goodModel.replace('gemini-','')+' · '+String(r&&r.speaker)+': '+String((r&&(r.heard||r.translation))||'').slice(0,40);dbg()}
+      if(r&&Array.isArray(r))r=r[0];
+      const sp=String((r&&r.speaker)||'').trim().toUpperCase();
+      if(!r||!r.translation||(sp==='NONE'&&!String(r.heard||'').trim())){if(job.wav)msg('ما فهمتش مزيان، عاود هضر شوية بالجهد');continue}
+      r.speaker=sp==='B'?'B':'A';
+      msg('');
+      const fromA=r.speaker==='A',lang=fromA?cfg.his:cfg.my;
+      addBubble(fromA?'me':'him',String(r.translation),String(r.heard||''),lang);
+      await speak(String(r.translation),lang);
+    }catch(e){msg(e.message);if(job.wav){D.last='err '+e.message.slice(0,60);dbg()}}
+  }
+  working=false;setState();
+}
+function queueSpeak(t,l){jobs.length||working?null:speak(t,l)}
+$('typeForm').onsubmit=e=>{e.preventDefault();const t=$('typeIn').value.trim();if(!t)return;$('typeIn').value='';jobs.push({text:t});pump()};
+
+/* ---------- mic + voice detection ---------- */
+let ctx=null,stream=null,proc=null,on=false,starting=false,ticks=0;
+document.addEventListener('pointerdown',()=>{try{ctx&&ctx.state!=='running'&&ctx.resume()}catch(e){}},true);
+let nf=0.01,segPeak=0,forced=false,endSeg=()=>{},talking=false,buf=[],pre=[],silentMs=0,talkMs=0;
+const resetVad=()=>{segPeak=0;talking=false;buf=[];pre=[];silentMs=0;talkMs=0};
+function setState(){
+  const o=$('orb');o.className='';let t;
+  if(!on)t=starting?'كيتسنى الميكرو…':'واقف · ضغط باش يرجع';
+  else if(speaking){o.classList.add('speak');t='كيهضر…'}
+  else if(talking){o.classList.add('talk');t=forced?'ضغط ملي تسالي':'كيسمع ليك…'}
+  else if(working){o.classList.add('work');t='كيترجم…'}
+  else{o.classList.add('listen');t='هضر دابا'}
+  $('orbTxt').textContent=t;const pb=$('pause');if(pb)pb.textContent=on?'⏸ وقف':'▶ بدا';
+}
+async function startMic(){
+  if(on||starting)return;
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){msg('الميكرو ما متوفرش فهاد الجهاز');return}
+  starting=true;
+  try{ctx=new (window.AudioContext||window.webkitAudioContext)();ctx.resume().catch(()=>{})}catch(e){}
+  $('orbTxt').textContent='كيتسنى الإذن…';msg('');
+  try{
+    stream=await Promise.race([
+      navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}}),
+      new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),10000))]);
+  }catch(e){starting=false;try{ctx&&ctx.close()}catch(_){};ctx=null;setState();msg('الميكرو ما خدمش: مشي لإعدادات التليفون ← التطبيقات ← ZT Tarjman ← الأذونات ← الميكروفون ← سمح، ومن بعد عاود حل التطبيق.');return}
+  starting=false;
+  if(!ctx)ctx=new (window.AudioContext||window.webkitAudioContext)();
+  try{await ctx.resume()}catch(e){}
+  if(ctx.state!=='running')msg('ضغط على الشاشة مرة وحدة باش يبدا الميكرو');
+  ticks=0;setTimeout(()=>{if(on&&ticks===0)msg('الميكرو ما كيوصلوش الصوت. سد التطبيق وعاود حلو.')},3000);
+  const src=ctx.createMediaStreamSource(stream);
+  proc=ctx.createScriptProcessor(2048,1,1);
+  const sr=ctx.sampleRate,frameMs=2048/sr*1000;
+  proc.onaudioprocess=ev=>{
+    ticks++;if(ticks===2&&/ضغط على الشاشة|ما كيوصلوش/.test($('msg').textContent))msg('');
+    const x=new Float32Array(ev.inputBuffer.getChannelData(0));
+    let s=0;for(let i=0;i<x.length;i++)s+=x[i]*x[i];const rms=Math.sqrt(s/x.length);
+    $('lvl').style.width=Math.min(100,rms*600)+'%';
+    if(rms>D.peak){D.peak=rms;if(ticks%5===0)dbg()}if(ticks%50===0){D.peak=rms;dbg()}
+    if(speaking||!on)return;
+    const k=3.6-cfg.sens*0.2; /* sens 1..10 -> 3.4..1.6 */
+    const startT=Math.max(0.008,nf*k),stopT=Math.max(0.005,nf*k*0.7);
+    if(!talking){
+      nf=rms<nf?nf*0.7+rms*0.3:nf*0.995+Math.min(rms,0.05)*0.005;
+      pre.push(x);if(pre.length>6)pre.shift();
+      if(rms>startT){talkMs+=frameMs;buf.push(x);if(talkMs>120){talking=true;buf=pre.concat(buf);pre=[];silentMs=0;setState()}}
+      else{talkMs=0;buf=[]}
+    }else{
+      buf.push(x);talkMs+=frameMs;
+      segPeak=Math.max(segPeak*0.997,rms);
+      const quiet=Math.max(stopT,segPeak*0.22);
+      if(rms<quiet)silentMs+=frameMs;else silentMs=Math.max(0,silentMs-frameMs*2);
+      if((!forced&&silentMs>700&&talkMs>700)||talkMs>12000)endSeg();
+    }
+  };
+  endSeg=()=>{const chunk=buf,wasF=forced;forced=false;resetVad();setState();
+    if(chunk.length*frameMs>(wasF?300:800)){const w=toWav(chunk,sr);lastWav=w;$('play').style.display='';D.segs++;D.last='sent '+(chunk.length*frameMs/1000).toFixed(1)+'s';dbg();jobs.push({wav:w});pump()}};
+  src.connect(proc);proc.connect(ctx.destination);
+  on=true;resetVad();setState();msg('');
+}
+function stopMic(){on=false;try{proc&&proc.disconnect()}catch(e){};try{stream&&stream.getTracks().forEach(t=>t.stop())}catch(e){};try{ctx&&ctx.close()}catch(e){};ctx=proc=stream=null;resetVad();$('lvl').style.width='0';setState()}
+$('orb').onclick=()=>{if(!cfg.key){openSet();return}
+  if(!on){startMic();return}
+  if(speaking)return;
+  if(talking){endSeg();return}
+  forced=true;talking=true;buf=pre.slice();pre=[];silentMs=0;talkMs=0;setState()};
+$('pause').onclick=()=>{on?stopMic():startMic()};
+
+function toWav(chunks,sr){
+  const target=16000,ratio=sr/target;let n=0;for(const c of chunks)n+=c.length;
+  const all=new Float32Array(n);let o=0;for(const c of chunks){all.set(c,o);o+=c.length}
+  const len=Math.floor(n/ratio),pcm=new Int16Array(len);
+  for(let i=0;i<len;i++){const a=Math.floor(i*ratio),b=Math.min(n,Math.floor((i+1)*ratio));let s=0;for(let j=a;j<b;j++)s+=all[j];const v=Math.max(-1,Math.min(1,s/Math.max(1,b-a)));pcm[i]=v<0?v*0x8000:v*0x7fff}
+  const buf=new ArrayBuffer(44+pcm.length*2),dv=new DataView(buf);
+  const w=(p,s)=>{for(let i=0;i<s.length;i++)dv.setUint8(p+i,s.charCodeAt(i))};
+  w(0,'RIFF');dv.setUint32(4,36+pcm.length*2,true);w(8,'WAVE');w(12,'fmt ');dv.setUint32(16,16,true);dv.setUint16(20,1,true);dv.setUint16(22,1,true);
+  dv.setUint32(24,target,true);dv.setUint32(28,target*2,true);dv.setUint16(32,2,true);dv.setUint16(34,16,true);w(36,'data');dv.setUint32(40,pcm.length*2,true);
+  new Int16Array(buf,44).set(pcm);
+  const u8=new Uint8Array(buf);let bin='';for(let i=0;i<u8.length;i+=0x8000)bin+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));
+  return btoa(bin);
+}
+}
+</script>
+</body>
+</html>
