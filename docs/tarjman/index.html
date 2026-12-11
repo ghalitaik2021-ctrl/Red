@@ -1,34 +1,37 @@
 <!DOCTYPE html>
-<html lang="ar" dir="rtl">
+<html lang="es" dir="ltr">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>ZT Tarjman</title>
+<title>Misqal Nova · Traducción</title>
 <style>
-:root{--bg:#0f3b33;--card:#ffffff;--soft:#f4efe4;--ink:#10201d;--mute:#5b6b67;--acc:#f2b134;--rec:#e5483b;--line:#dcd6c8}
+:root{--bg:#161412;--card:#ffffff;--soft:#f6f2ea;--ink:#1d1a16;--mute:#6b6459;--acc:#c9a24a;--gold2:#e7c77a;--rec:#c0392b;--line:#e2d9c6}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%;margin:0}
 body{background:var(--soft);color:var(--ink);font:17px/1.5 "Segoe UI",Roboto,Tahoma,system-ui,sans-serif;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 button,select,input{font:inherit;color:inherit}
 header{background:var(--bg);color:#fff;display:flex;align-items:center;justify-content:space-between;padding:12px 16px}
-header h1{margin:0;font-size:20px;color:var(--acc)}
-header button{background:transparent;border:1px solid #ffffff66;color:#fff;border-radius:10px;height:40px;padding:0 12px;cursor:pointer}
+header h1{margin:0;font-size:19px;letter-spacing:.08em;color:var(--gold2);font-weight:600;line-height:1.1}
+.brand{display:flex;align-items:center;gap:10px}.brand img{width:48px;height:48px;border-radius:50%;background:#fff}
+.brand small{display:block;font-size:11px;letter-spacing:.2em;color:#b9ab8f}
+.hbtn{display:flex;gap:8px}header{border-bottom:1px solid #c9a24a55}
+header button{background:transparent;border:1px solid #c9a24a99;color:var(--gold2);min-width:44px;border-radius:10px;height:40px;padding:0 12px;cursor:pointer}
 .top{background:var(--bg);color:#fff;padding:8px 16px 22px;display:flex;flex-direction:column;align-items:center;gap:10px}
-.langs{font-size:15px;color:#cfe1dc}
-#orb{width:150px;height:150px;border-radius:50%;border:0;background:#ffffff1f;color:#fff;font-size:19px;font-weight:700;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;transition:transform .1s}
+.langs{font-size:15px;color:#d9c9a3}
+#orb{width:150px;height:150px;border-radius:50%;border:2px solid #c9a24a88;background:#ffffff12;color:#fff;font-size:19px;font-weight:700;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;transition:transform .1s}
 #orb svg{width:44px;height:44px}
-#orb.listen{background:#1f7a5c}
+#orb.listen{background:linear-gradient(145deg,#d8b45e,#a9822f);color:#1d1a16;border-color:#e7c77a}
 #orb.talk{background:var(--rec);animation:p 1s infinite}
-#orb.work{background:#8a6a1c}
-#orb.speak{background:#2d5fa8}
+#orb.work{background:#5a4a2a}
+#orb.speak{background:#2f3b4f}
 @keyframes p{50%{box-shadow:0 0 0 14px #e5483b44}}
 #meter{width:150px;height:6px;border-radius:3px;background:#ffffff22;overflow:hidden}
 #meter i{display:block;height:100%;width:0;background:var(--acc)}
 #msg{font-size:14px;color:#ffd98a;text-align:center;min-height:20px;margin:0}
 main{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
 .b{max-width:88%;background:var(--card);border-radius:16px;padding:10px 14px;box-shadow:0 1px 2px #0002}
-.b.me{align-self:flex-start;border-top-right-radius:4px}
-.b.him{align-self:flex-end;background:#e2f1ec;border-top-left-radius:4px}
+.b.me{align-self:flex-end;border-top-right-radius:4px}
+.b.him{align-self:flex-start;background:#f3ead6;border-top-left-radius:4px}
 .b .tr{font-size:22px;font-weight:700;line-height:1.35}
 .b .src{font-size:14px;color:var(--mute);margin-top:4px}
 .b button{border:0;background:transparent;color:var(--bg);font-size:14px;cursor:pointer;padding:6px 0 0}
@@ -53,67 +56,76 @@ dialog .sec{background:var(--soft)}
 </style>
 </head>
 <body>
-<header><h1>ZT ترجمان <small style="font-size:12px;color:#cfe1dc">v10</small></h1><button id="gear">⚙ الإعدادات</button></header>
+<header><div class="brand"><img src="logo.png" alt="Misqal Nova"><div><small data-i="sub">TRADUCCIÓN</small><h1>MISQAL NOVA</h1></div></div><div class="hbtn"><button id="uiTog" type="button">EN</button><button id="gear" aria-label="Ajustes">⚙</button></div></header>
 <div class="top">
   <div class="langs" id="langs"></div>
-  <button id="orb" aria-label="بدا"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 15a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v7a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V22h2v-3.1a7 7 0 0 0 6-6.9h-2Z"/></svg><span id="orbTxt">ضغط باش تبدا</span></button>
-  <div style="display:flex;align-items:center;gap:10px"><div id="meter"><i id="lvl"></i></div><button id="pause" type="button" style="height:36px;border-radius:18px;border:1px solid #ffffff66;background:transparent;color:#fff;padding:0 12px;font-size:14px">⏸ وقف</button></div>
+  <button id="orb" aria-label="Iniciar"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 15a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v7a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V22h2v-3.1a7 7 0 0 0 6-6.9h-2Z"/></svg><span id="orbTxt" data-i="start"></span></button>
+  <div style="display:flex;align-items:center;gap:10px"><div id="meter"><i id="lvl"></i></div><button id="pause" type="button" style="height:36px;border-radius:18px;border:1px solid #ffffff66;background:transparent;color:#fff;padding:0 12px;font-size:14px">⏸</button></div>
   <p id="msg"></p>
   <div id="dbg" dir="ltr" style="font-size:12px;color:#cfe1dc;text-align:center"></div>
-  <button id="play" type="button" style="display:none;height:34px;border-radius:17px;border:1px solid #ffffff66;background:transparent;color:#fff;padding:0 12px;font-size:14px">🔁 سمع آخر تسجيل</button>
+  <button id="play" type="button" style="display:none;height:34px;border-radius:17px;border:1px solid #ffffff66;background:transparent;color:#fff;padding:0 12px;font-size:14px"><span data-i="playLast"></span></button>
 </div>
-<main id="log"><p class="empty" id="empty">حطو التليفون بيناتكم. كل واحد يهضر بلغتو، والتطبيق كيسمع بوحدو، كيترجم، ويقول الترجمة بالصوت. إلا ما شدش الهضرة بوحدو، ضغط على الدائرة، هضر، وعاود ضغط ملي تسالي.</p></main>
-<form class="type" id="typeForm"><input id="typeIn" placeholder="ولا كتب هنا (بأي لغة)…"><button>ترجم</button></form>
+<main id="log"><p class="empty" id="empty" data-i="empty"></p></main>
+<form class="type" id="typeForm"><input id="typeIn" data-ph="typePh"><button data-i="typeBtn"></button></form>
 
 <dialog id="dlg"><form method="dialog" id="setForm">
-  <h2>الإعدادات</h2>
-  <label>مفتاح Gemini (API key)<input id="key" autocomplete="off" spellcheck="false" placeholder="AIza…" dir="ltr"></label>
+  <h2 data-i="set"></h2>
+  <label><span data-i="keyLbl"></span><input id="key" autocomplete="off" spellcheck="false" placeholder="AIza…" dir="ltr"></label>
   <div id="keyState"></div>
-  <div class="help"><b>كيفاش تجيب المفتاح (فابور):</b><ol>
-    <li>حل الموقع <b dir="ltr">aistudio.google.com/apikey</b></li>
-    <li>دخل بحساب Gmail ديالك</li>
-    <li>ضغط على <b dir="ltr">Create API key</b></li>
-    <li>كوبي المفتاح (كيبدا بـ <span dir="ltr">AIza</span>) وحطو هنا</li></ol></div>
-  <label>الطريقة<select id="mode"><option value="live">⚡ مباشر (Live) - أسرع</option><option value="classic">عادية</option></select></label>
-  <label>حساسية الميكرو (إلا كان الصداع نقصها)<input id="sens" type="range" min="1" max="10" step="1"></label>
-  <label>النموذج (Model)<input id="model" dir="ltr" spellcheck="false"></label>
-  <div class="row"><button type="button" class="btn sec" id="test">جرب المفتاح</button><button class="btn ok" id="saveBtn">حفظ</button></div>
+  <div class="help"><b data-i="howKey"></b><ol>
+    <li><span data-i="k1"></span> <b>aistudio.google.com/apikey</b></li>
+    <li data-i="k2"></li>
+    <li><span data-i="k3"></span> <b>Create API key</b></li>
+    <li data-i="k4"></li></ol></div>
+  <label><span data-i="uiLbl"></span><select id="ui"><option value="es">Español</option><option value="en">English</option></select></label>
+  <label><span data-i="modeLbl"></span><select id="mode"><option value="live" data-i="live"></option><option value="classic" data-i="classic"></option></select></label>
+  <label><span data-i="sensLbl"></span><input id="sens" type="range" min="1" max="10" step="1"></label>
+  <label><span data-i="modelLbl"></span><input id="model" dir="ltr" spellcheck="false"></label>
+  <div class="row"><button type="button" class="btn sec" id="test" data-i="test"></button><button class="btn ok" id="saveBtn" data-i="save"></button></div>
 </form></dialog>
 
 
 <script>
 {
 const L={
-  dar:{name:'الدارجة',en:'Moroccan Darija',tts:'ar-MA',alt:'ar',dir:'rtl'},
+  dar:{name:'Darija',en:'Moroccan Darija',tts:'ar-MA',alt:'ar',dir:'rtl'},
   fr:{name:'Français',en:'French',tts:'fr-FR',alt:'fr',dir:'ltr'},
   es:{name:'Español',en:'Spanish',tts:'es-ES',alt:'es',dir:'ltr'},
   en:{name:'English',en:'English',tts:'en-US',alt:'en',dir:'ltr'}
 };
 const DEF_MODELS=['gemini-3.1-flash-lite','gemini-flash-lite-latest','gemini-2.5-flash-lite','gemini-flash-latest'];
+const TX={"set": {"es": "Ajustes", "en": "Settings"}, "start": {"es": "Iniciar", "en": "Start"}, "playLast": {"es": "🔁 Escuchar última grabación", "en": "🔁 Play last recording"}, "empty": {"es": "Ponga el teléfono entre ustedes. Cada uno habla en su idioma: la app escucha sola, traduce y dice la traducción en voz alta. Darija, francés o inglés → español. Español → darija. Si no capta la voz, pulse el círculo, hable y vuelva a pulsar al terminar.", "en": "Put the phone between you. Each person speaks their own language: the app listens by itself, translates and speaks the translation aloud. Darija, French or English → Spanish. Spanish → Darija. If it does not pick up your voice, tap the circle, speak, and tap again when you finish."}, "typePh": {"es": "O escriba aquí (cualquier idioma)…", "en": "Or type here (any language)…"}, "typeBtn": {"es": "Traducir", "en": "Translate"}, "keyLbl": {"es": "Clave de Gemini (API key)", "en": "Gemini key (API key)"}, "howKey": {"es": "Cómo obtener la clave (gratis):", "en": "How to get the key (free):"}, "k1": {"es": "Abra", "en": "Open"}, "k2": {"es": "Entre con su cuenta de Gmail", "en": "Sign in with your Gmail account"}, "k3": {"es": "Pulse", "en": "Tap"}, "k4": {"es": "Copie la clave (empieza por AIza) y péguela aquí", "en": "Copy the key (it starts with AIza) and paste it here"}, "modeLbl": {"es": "Modo", "en": "Mode"}, "live": {"es": "⚡ Directo (Live) - más rápido", "en": "⚡ Live - fastest"}, "classic": {"es": "Normal", "en": "Normal"}, "sensLbl": {"es": "Sensibilidad del micrófono (bájela si hay ruido)", "en": "Microphone sensitivity (lower it if it is noisy)"}, "modelLbl": {"es": "Modelo (dejar vacío)", "en": "Model (leave empty)"}, "uiLbl": {"es": "Idioma de la app", "en": "App language"}, "test": {"es": "Probar la clave", "en": "Test the key"}, "save": {"es": "Guardar", "en": "Save"}, "testing": {"es": "Probando…", "en": "Testing…"}, "keyOk": {"es": "✅ La clave funciona", "en": "✅ The key works"}, "noKey": {"es": "Falta la clave en Ajustes", "en": "The key is missing in Settings"}, "noModel": {"es": "El modelo no existe: ", "en": "Model not found: "}, "badKey": {"es": "La clave no es correcta", "en": "The key is not valid"}, "rate": {"es": "Demasiadas peticiones, espere un minuto", "en": "Too many requests, wait a minute"}, "err": {"es": "Error ", "en": "Error "}, "badResp": {"es": "Respuesta no válida", "en": "Invalid response"}, "noModels": {"es": "No hay ningún modelo disponible", "en": "No model available"}, "noVoice": {"es": "No se pudo leer en voz alta: instale la voz de ", "en": "Could not speak: install the voice for "}, "again": {"es": "🔊 Repetir", "en": "🔊 Repeat"}, "notUnd": {"es": "No se entendió bien, hable otra vez un poco más alto", "en": "Not understood, please speak again a bit louder"}, "waitMic": {"es": "Esperando el micrófono…", "en": "Waiting for the microphone…"}, "stopped": {"es": "En pausa · pulse para seguir", "en": "Paused · tap to resume"}, "speaking": {"es": "Hablando…", "en": "Speaking…"}, "tapEnd": {"es": "Pulse al terminar", "en": "Tap when you finish"}, "listening": {"es": "Escuchando…", "en": "Listening…"}, "translating": {"es": "Traduciendo…", "en": "Translating…"}, "connecting": {"es": "Conectando…", "en": "Connecting…"}, "talkNow": {"es": "Hable ahora", "en": "Speak now"}, "pause": {"es": "⏸ Pausa", "en": "⏸ Pause"}, "resume": {"es": "▶ Seguir", "en": "▶ Resume"}, "noMicDev": {"es": "No hay micrófono en este dispositivo", "en": "No microphone on this device"}, "perm": {"es": "Esperando permiso…", "en": "Waiting for permission…"}, "micDenied": {"es": "El micrófono no funciona: vaya a Ajustes del teléfono → Aplicaciones → Misqal Nova → Permisos → Micrófono → Permitir, y vuelva a abrir la app.", "en": "The microphone does not work: go to phone Settings → Apps → Misqal Nova → Permissions → Microphone → Allow, then reopen the app."}, "tapScreen": {"es": "Toque la pantalla una vez para activar el micrófono", "en": "Tap the screen once to start the microphone"}, "noAudio": {"es": "El micrófono no recibe sonido. Cierre la app y ábrala de nuevo.", "en": "The microphone gets no sound. Close the app and open it again."}, "liveFail": {"es": "El modo directo no funcionó, se usa el modo normal", "en": "Live mode failed, using normal mode"}, "langs": {"es": "Darija · Français · English  ⇄  Español", "en": "Darija · Français · English  ⇄  Español"}};
 const $=id=>document.getElementById(id);
-const cfg={key:'',my:'dar',his:'es',sens:5,model:'',mode:'live'};
+const T=k=>{const e=TX[k];return e?(e[cfg.ui]||e.es):k};
+function applyUi(){document.documentElement.lang=cfg.ui;
+  for(const el of document.querySelectorAll('[data-i]'))if(TX[el.dataset.i])el.textContent=T(el.dataset.i);
+  for(const el of document.querySelectorAll('[data-ph]'))el.placeholder=T(el.dataset.ph);
+  $('uiTog').textContent=cfg.ui==='es'?'EN':'ES';if(typeof setState==='function')try{setState()}catch(e){}}
+const cfg={key:'',my:'dar',his:'es',sens:5,model:'',mode:'live',ui:'es'};
 try{Object.assign(cfg,JSON.parse(localStorage.getItem('ztt')||'{}'))}catch(e){}
 const saveCfg=()=>{try{localStorage.setItem('ztt',JSON.stringify(cfg))}catch(e){}};
 cfg.my='dar';cfg.his='es';
 /* self-update: always load the newest version */
-const APP_V=10;
+const APP_V=11;
 async function checkUpdate(){try{
   const r=await fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'});const t=await r.text();
   const m=/const APP_V=(\d+);/.exec(t);if(m&&+m[1]>APP_V&&!on)location.replace(location.pathname+'?v='+m[1]);
 }catch(e){}}
 setTimeout(checkUpdate,1500);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
-const showLangs=()=>{$('langs').textContent='الدارجة · Français · English  ⇄  Español'};
+const showLangs=()=>{$('langs').textContent=T('langs')};
+if(cfg.ui!=='en')cfg.ui='es';applyUi();
+$('uiTog').onclick=()=>{cfg.ui=cfg.ui==='es'?'en':'es';saveCfg();applyUi()};
 showLangs();
 
 /* ---------- settings ---------- */
 const dlg=$('dlg');
-function openSet(){$('key').value=cfg.key;$('sens').value=cfg.sens;$('model').value=cfg.model;$('mode').value=cfg.mode||'live';$('model').placeholder=DEF_MODELS[0];$('keyState').textContent='';dlg.showModal()}
+function openSet(){$('key').value=cfg.key;$('sens').value=cfg.sens;$('model').value=cfg.model;$('mode').value=cfg.mode||'live';$('ui').value=cfg.ui;$('model').placeholder=DEF_MODELS[0];$('keyState').textContent='';dlg.showModal()}
 $('gear').onclick=openSet;
-function readSet(){cfg.key=$('key').value.trim();cfg.sens=+$('sens').value;cfg.model=$('model').value.trim();const nm=$('mode').value;if(nm!==cfg.mode){cfg.mode=nm;liveFail=0;if(typeof stopMic==='function'&&on){stopMic();setTimeout(startMic,300)}}saveCfg();showLangs()}
+function readSet(){cfg.key=$('key').value.trim();cfg.sens=+$('sens').value;cfg.ui=$('ui').value;cfg.model=$('model').value.trim();const nm=$('mode').value;if(nm!==cfg.mode){cfg.mode=nm;liveFail=0;if(typeof stopMic==='function'&&on){stopMic();setTimeout(startMic,300)}}saveCfg();showLangs();applyUi()}
 $('saveBtn').onclick=()=>{readSet()};
-$('test').onclick=async()=>{readSet();$('keyState').textContent='كنجرب…';
-  try{const r=await gemini([{text:'Reply with JSON {"ok":true}'}]);$('keyState').textContent=r&&r.ok?'✅ المفتاح خدام':'✅ المفتاح خدام'}
+$('test').onclick=async()=>{readSet();$('keyState').textContent=T('testing');
+  try{const r=await gemini([{text:'Reply with JSON {"ok":true}'}]);$('keyState').textContent=T('keyOk')}
   catch(e){$('keyState').textContent='❌ '+e.message}};
 if(!cfg.key)setTimeout(openSet,300);
 else setTimeout(()=>startMic(),600);
@@ -122,7 +134,7 @@ dlg.addEventListener('close',()=>{if(cfg.key&&!on)startMic()});
 /* ---------- Gemini ---------- */
 let goodModel='',lastMs=0;const noThink={};
 async function gemini(parts){
-  if(!cfg.key)throw new Error('ما حطيتيش المفتاح فالإعدادات');
+  if(!cfg.key)throw new Error(T('noKey'));
   const list=goodModel?[goodModel]:(cfg.model?[cfg.model,...DEF_MODELS]:DEF_MODELS);
   let last;
   for(const m of list){
@@ -135,19 +147,19 @@ async function gemini(parts){
     const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(m)+':generateContent',{
       method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':cfg.key},
       body:JSON.stringify({contents:[{role:'user',parts}],generationConfig:gc})});
-    if(res.status===404){last=new Error('النموذج '+m+' ما كاينش');continue}
+    if(res.status===404){last=new Error(T('noModel')+m);continue}
     if(res.status===400&&gc.thinkingConfig){let t='';try{t=(await res.clone().json()).error.message}catch(e){}
       if(/think/i.test(t)){noThink[m]=true;return gemini(parts)}}
     if(!res.ok){let t='';try{t=(await res.json()).error.message}catch(e){}
-      if(res.status===400&&/API key/i.test(t))throw new Error('المفتاح غالط');
-      if(res.status===429)throw new Error('بزاف ديال الطلبات، تسنى دقيقة');
-      last=new Error('مشكل '+res.status+' '+t);continue}
+      if(res.status===400&&/API key/i.test(t))throw new Error(T('badKey'));
+      if(res.status===429)throw new Error(T('rate'));
+      last=new Error(T('err')+res.status+' '+t);continue}
     goodModel=m;lastMs=Date.now()-t0;
     const j=await res.json();
     const txt=((j.candidates||[])[0]?.content?.parts||[]).map(p=>p.text||'').join('');
-    try{return JSON.parse(txt.replace(/^```(json)?|```$/g,'').trim())}catch(e){throw new Error('جواب ماشي مفهوم')}
+    try{return JSON.parse(txt.replace(/^```(json)?|```$/g,'').trim())}catch(e){throw new Error(T('badResp'))}
   }
-  throw last||new Error('ما لقيتش نموذج خدام');
+  throw last||new Error(T('noModels'));
 }
 function rules(){
   const A=L[cfg.my],B=L[cfg.his];
@@ -186,7 +198,7 @@ async function speak(text,lang){
       await new Promise(res=>{const u=new SpeechSynthesisUtterance(text);u.lang=L[lang].tts;const v=pickVoice(lang);if(v){u.voice=v;u.lang=v.lang}
         u.onend=u.onerror=res;speechSynthesis.cancel();speechSynthesis.speak(u);setTimeout(res,30000)});
     }
-  }catch(e){msg('ما قدرش يقرا بالصوت: ثبت صوت '+L[lang].name+' فالتليفون')}
+  }catch(e){msg(T('noVoice')+L[lang].name)}
   await new Promise(r=>setTimeout(r,350));
   speaking=false;resetVad();setState();
 }
@@ -197,7 +209,7 @@ function addBubble(side,tr,heard,lang){
   const d=document.createElement('div');d.className='b '+side;
   const t=document.createElement('div');t.className='tr';t.textContent=tr;t.dir=L[lang].dir;
   const s=document.createElement('div');s.className='src';s.textContent=heard;
-  const r=document.createElement('button');r.type='button';r.textContent='🔊 عاود';r.onclick=()=>{if(!speaking)queueSpeak(tr,lang)};
+  const r=document.createElement('button');r.type='button';r.textContent=T('again');r.onclick=()=>{if(!speaking)queueSpeak(tr,lang)};
   d.append(t,s,r);$('log').append(d);$('log').scrollTop=1e9;
 }
 const msg=t=>{$('msg').textContent=t||''};
@@ -217,7 +229,7 @@ async function pump(){
       if(job.wav){D.last=(lastMs/1000).toFixed(1)+'s '+goodModel.replace('gemini-','')+' · '+String(r&&r.speaker)+': '+String((r&&(r.heard||r.translation))||'').slice(0,40);dbg()}
       if(r&&Array.isArray(r))r=r[0];
       const sp=String((r&&r.speaker)||'').trim().toUpperCase();
-      if(!r||!r.translation||(sp==='NONE'&&!String(r.heard||'').trim())){if(job.wav)msg('ما فهمتش مزيان، عاود هضر شوية بالجهد');continue}
+      if(!r||!r.translation||(sp==='NONE'&&!String(r.heard||'').trim())){if(job.wav)msg(T('notUnd'));continue}
       r.speaker=sp==='B'?'B':'A';
       msg('');
       const fromA=r.speaker==='A',lang=fromA?cfg.his:cfg.my;
@@ -237,35 +249,35 @@ let nf=0.01,segPeak=0,forced=false,endSeg=()=>{},talking=false,buf=[],pre=[],sil
 const resetVad=()=>{segPeak=0;talking=false;buf=[];pre=[];silentMs=0;talkMs=0};
 function setState(){
   const o=$('orb');o.className='';let t;
-  if(!on)t=starting?'كيتسنى الميكرو…':'واقف · ضغط باش يرجع';
-  else if(speaking){o.classList.add('speak');t='كيهضر…'}
-  else if(talking){o.classList.add('talk');t=forced?'ضغط ملي تسالي':'كيسمع ليك…'}
-  else if(working){o.classList.add('work');t='كيترجم…'}
-  else if(useLive()&&!(live&&live.ready)){o.classList.add('work');t='كيتصل…'}
-  else{o.classList.add('listen');t=useLive()?'هضر دابا ⚡':'هضر دابا'}
-  $('orbTxt').textContent=t;const pb=$('pause');if(pb)pb.textContent=on?'⏸ وقف':'▶ بدا';
+  if(!on)t=starting?T('waitMic'):T('stopped');
+  else if(speaking){o.classList.add('speak');t=T('speaking')}
+  else if(talking){o.classList.add('talk');t=forced?T('tapEnd'):T('listening')}
+  else if(working){o.classList.add('work');t=T('translating')}
+  else if(useLive()&&!(live&&live.ready)){o.classList.add('work');t=T('connecting')}
+  else{o.classList.add('listen');t=useLive()?T('talkNow')+' ⚡':T('talkNow')}
+  $('orbTxt').textContent=t;const pb=$('pause');if(pb)pb.textContent=on?T('pause'):T('resume');
 }
 async function startMic(){
   if(on||starting)return;
-  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){msg('الميكرو ما متوفرش فهاد الجهاز');return}
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){msg(T('noMicDev'));return}
   starting=true;
   try{ctx=new (window.AudioContext||window.webkitAudioContext)();ctx.resume().catch(()=>{})}catch(e){}
-  $('orbTxt').textContent='كيتسنى الإذن…';msg('');
+  $('orbTxt').textContent=T('perm');msg('');
   try{
     stream=await Promise.race([
       navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}}),
       new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),10000))]);
-  }catch(e){starting=false;try{ctx&&ctx.close()}catch(_){};ctx=null;setState();msg('الميكرو ما خدمش: مشي لإعدادات التليفون ← التطبيقات ← ZT Tarjman ← الأذونات ← الميكروفون ← سمح، ومن بعد عاود حل التطبيق.');return}
+  }catch(e){starting=false;try{ctx&&ctx.close()}catch(_){};ctx=null;setState();msg(T('micDenied'));return}
   starting=false;
   if(!ctx)ctx=new (window.AudioContext||window.webkitAudioContext)();
   try{await ctx.resume()}catch(e){}
-  if(ctx.state!=='running')msg('ضغط على الشاشة مرة وحدة باش يبدا الميكرو');
-  ticks=0;setTimeout(()=>{if(on&&ticks===0)msg('الميكرو ما كيوصلوش الصوت. سد التطبيق وعاود حلو.')},3000);
+  if(ctx.state!=='running')msg(T('tapScreen'));
+  ticks=0;setTimeout(()=>{if(on&&ticks===0)msg(T('noAudio'))},3000);
   const src=ctx.createMediaStreamSource(stream);
   proc=ctx.createScriptProcessor(2048,1,1);
   const sr=ctx.sampleRate,frameMs=2048/sr*1000;
   proc.onaudioprocess=ev=>{
-    ticks++;if(ticks===2&&/ضغط على الشاشة|ما كيوصلوش/.test($('msg').textContent))msg('');
+    ticks++;if(ticks===2&&[T('tapScreen'),T('noAudio')].includes($('msg').textContent))msg('');
     const x=new Float32Array(ev.inputBuffer.getChannelData(0));
     let s=0;for(let i=0;i<x.length;i++)s+=x[i]*x[i];const rms=Math.sqrt(s/x.length);
     $('lvl').style.width=Math.min(100,rms*600)+'%';
@@ -331,7 +343,7 @@ function liveConnect(){
   ws.onerror=()=>{};
   ws.onclose=ev=>{const was=me.ready;if(live===me)live=null;
     if(!was){liveFail++;liveMi++;D.last='live '+ev.code+' '+String(ev.reason||'').slice(0,70);dbg();
-      if(!useLive())msg('الوضع المباشر ما خدمش، رجعت للطريقة العادية')}
+      if(!useLive())msg(T('liveFail'))}
     setState();
     if(on&&useLive())setTimeout(()=>{if(on&&!live)liveConnect()},was?300:1000)};
 }
