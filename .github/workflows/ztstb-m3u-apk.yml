@@ -1,4 +1,5 @@
 name: Build Smart ZTR M3U APK
+# Same code as Smart ZTR, built with MODE=m3u.
 
 on:
   push:
