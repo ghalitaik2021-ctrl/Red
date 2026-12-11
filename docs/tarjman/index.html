@@ -34,6 +34,7 @@ main{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:10
 .b.him{align-self:flex-start;background:#f3ead6;border-top-left-radius:4px}
 .b .tr{font-size:22px;font-weight:700;line-height:1.35}
 .b .src{font-size:14px;color:var(--mute);margin-top:4px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}.acts button{border:1px solid var(--line)!important;border-radius:16px;padding:6px 10px!important;background:#fff!important}
 .b button{border:0;background:transparent;color:var(--bg);font-size:14px;cursor:pointer;padding:6px 0 0}
 .empty{color:var(--mute);text-align:center;margin:auto;font-size:16px}
 form.type{display:flex;gap:8px;padding:10px 14px;background:var(--card);border-top:1px solid var(--line)}
@@ -94,7 +95,7 @@ const L={
   en:{name:'English',en:'English',tts:'en-US',alt:'en',dir:'ltr'}
 };
 const DEF_MODELS=['gemini-3.1-flash-lite','gemini-flash-lite-latest','gemini-2.5-flash-lite','gemini-flash-latest'];
-const TX={"set": {"es": "Ajustes", "en": "Settings"}, "start": {"es": "Iniciar", "en": "Start"}, "playLast": {"es": "🔁 Escuchar última grabación", "en": "🔁 Play last recording"}, "empty": {"es": "Ponga el teléfono entre ustedes. Cada uno habla en su idioma: la app escucha sola, traduce y dice la traducción en voz alta. Darija, francés o inglés → español. Español → darija. Si no capta la voz, pulse el círculo, hable y vuelva a pulsar al terminar.", "en": "Put the phone between you. Each person speaks their own language: the app listens by itself, translates and speaks the translation aloud. Darija, French or English → Spanish. Spanish → Darija. If it does not pick up your voice, tap the circle, speak, and tap again when you finish."}, "typePh": {"es": "O escriba aquí (cualquier idioma)…", "en": "Or type here (any language)…"}, "typeBtn": {"es": "Traducir", "en": "Translate"}, "keyLbl": {"es": "Clave de Gemini (API key)", "en": "Gemini key (API key)"}, "howKey": {"es": "Cómo obtener la clave (gratis):", "en": "How to get the key (free):"}, "k1": {"es": "Abra", "en": "Open"}, "k2": {"es": "Entre con su cuenta de Gmail", "en": "Sign in with your Gmail account"}, "k3": {"es": "Pulse", "en": "Tap"}, "k4": {"es": "Copie la clave (empieza por AIza) y péguela aquí", "en": "Copy the key (it starts with AIza) and paste it here"}, "modeLbl": {"es": "Modo", "en": "Mode"}, "live": {"es": "⚡ Directo (Live) - más rápido", "en": "⚡ Live - fastest"}, "classic": {"es": "Normal", "en": "Normal"}, "sensLbl": {"es": "Sensibilidad del micrófono (bájela si hay ruido)", "en": "Microphone sensitivity (lower it if it is noisy)"}, "modelLbl": {"es": "Modelo (dejar vacío)", "en": "Model (leave empty)"}, "uiLbl": {"es": "Idioma de la app", "en": "App language"}, "test": {"es": "Probar la clave", "en": "Test the key"}, "save": {"es": "Guardar", "en": "Save"}, "testing": {"es": "Probando…", "en": "Testing…"}, "keyOk": {"es": "✅ La clave funciona", "en": "✅ The key works"}, "noKey": {"es": "Falta la clave en Ajustes", "en": "The key is missing in Settings"}, "noModel": {"es": "El modelo no existe: ", "en": "Model not found: "}, "badKey": {"es": "La clave no es correcta", "en": "The key is not valid"}, "rate": {"es": "Demasiadas peticiones, espere un minuto", "en": "Too many requests, wait a minute"}, "err": {"es": "Error ", "en": "Error "}, "badResp": {"es": "Respuesta no válida", "en": "Invalid response"}, "noModels": {"es": "No hay ningún modelo disponible", "en": "No model available"}, "noVoice": {"es": "No se pudo leer en voz alta: instale la voz de ", "en": "Could not speak: install the voice for "}, "again": {"es": "🔊 Repetir", "en": "🔊 Repeat"}, "notUnd": {"es": "No se entendió bien, hable otra vez un poco más alto", "en": "Not understood, please speak again a bit louder"}, "waitMic": {"es": "Esperando el micrófono…", "en": "Waiting for the microphone…"}, "stopped": {"es": "En pausa · pulse para seguir", "en": "Paused · tap to resume"}, "speaking": {"es": "Hablando…", "en": "Speaking…"}, "tapEnd": {"es": "Pulse al terminar", "en": "Tap when you finish"}, "listening": {"es": "Escuchando…", "en": "Listening…"}, "translating": {"es": "Traduciendo…", "en": "Translating…"}, "connecting": {"es": "Conectando…", "en": "Connecting…"}, "talkNow": {"es": "Hable ahora", "en": "Speak now"}, "pause": {"es": "⏸ Pausa", "en": "⏸ Pause"}, "resume": {"es": "▶ Seguir", "en": "▶ Resume"}, "noMicDev": {"es": "No hay micrófono en este dispositivo", "en": "No microphone on this device"}, "perm": {"es": "Esperando permiso…", "en": "Waiting for permission…"}, "micDenied": {"es": "El micrófono no funciona: vaya a Ajustes del teléfono → Aplicaciones → Misqal Nova → Permisos → Micrófono → Permitir, y vuelva a abrir la app.", "en": "The microphone does not work: go to phone Settings → Apps → Misqal Nova → Permissions → Microphone → Allow, then reopen the app."}, "tapScreen": {"es": "Toque la pantalla una vez para activar el micrófono", "en": "Tap the screen once to start the microphone"}, "noAudio": {"es": "El micrófono no recibe sonido. Cierre la app y ábrala de nuevo.", "en": "The microphone gets no sound. Close the app and open it again."}, "liveFail": {"es": "El modo directo no funcionó, se usa el modo normal", "en": "Live mode failed, using normal mode"}, "langs": {"es": "Darija · Français · English  ⇄  Español", "en": "Darija · Français · English  ⇄  Español"}};
+const TX={"waText":{"es":"💬 WhatsApp texto","en":"💬 WhatsApp text"},"waVoice":{"es":"🎤 WhatsApp voz","en":"🎤 WhatsApp voice"},"gotShared":{"es":"Mensaje recibido, traduciendo…","en":"Message received, translating…"},"set": {"es": "Ajustes", "en": "Settings"}, "start": {"es": "Iniciar", "en": "Start"}, "playLast": {"es": "🔁 Escuchar última grabación", "en": "🔁 Play last recording"}, "empty": {"es": "Ponga el teléfono entre ustedes. Cada uno habla en su idioma: la app escucha sola, traduce y dice la traducción en voz alta. Darija, francés o inglés → español. Español → darija. Si no capta la voz, pulse el círculo, hable y vuelva a pulsar al terminar.", "en": "Put the phone between you. Each person speaks their own language: the app listens by itself, translates and speaks the translation aloud. Darija, French or English → Spanish. Spanish → Darija. If it does not pick up your voice, tap the circle, speak, and tap again when you finish."}, "typePh": {"es": "O escriba aquí (cualquier idioma)…", "en": "Or type here (any language)…"}, "typeBtn": {"es": "Traducir", "en": "Translate"}, "keyLbl": {"es": "Clave de Gemini (API key)", "en": "Gemini key (API key)"}, "howKey": {"es": "Cómo obtener la clave (gratis):", "en": "How to get the key (free):"}, "k1": {"es": "Abra", "en": "Open"}, "k2": {"es": "Entre con su cuenta de Gmail", "en": "Sign in with your Gmail account"}, "k3": {"es": "Pulse", "en": "Tap"}, "k4": {"es": "Copie la clave (empieza por AIza) y péguela aquí", "en": "Copy the key (it starts with AIza) and paste it here"}, "modeLbl": {"es": "Modo", "en": "Mode"}, "live": {"es": "⚡ Directo (Live) - más rápido", "en": "⚡ Live - fastest"}, "classic": {"es": "Normal", "en": "Normal"}, "sensLbl": {"es": "Sensibilidad del micrófono (bájela si hay ruido)", "en": "Microphone sensitivity (lower it if it is noisy)"}, "modelLbl": {"es": "Modelo (dejar vacío)", "en": "Model (leave empty)"}, "uiLbl": {"es": "Idioma de la app", "en": "App language"}, "test": {"es": "Probar la clave", "en": "Test the key"}, "save": {"es": "Guardar", "en": "Save"}, "testing": {"es": "Probando…", "en": "Testing…"}, "keyOk": {"es": "✅ La clave funciona", "en": "✅ The key works"}, "noKey": {"es": "Falta la clave en Ajustes", "en": "The key is missing in Settings"}, "noModel": {"es": "El modelo no existe: ", "en": "Model not found: "}, "badKey": {"es": "La clave no es correcta", "en": "The key is not valid"}, "rate": {"es": "Demasiadas peticiones, espere un minuto", "en": "Too many requests, wait a minute"}, "err": {"es": "Error ", "en": "Error "}, "badResp": {"es": "Respuesta no válida", "en": "Invalid response"}, "noModels": {"es": "No hay ningún modelo disponible", "en": "No model available"}, "noVoice": {"es": "No se pudo leer en voz alta: instale la voz de ", "en": "Could not speak: install the voice for "}, "again": {"es": "🔊 Repetir", "en": "🔊 Repeat"}, "notUnd": {"es": "No se entendió bien, hable otra vez un poco más alto", "en": "Not understood, please speak again a bit louder"}, "waitMic": {"es": "Esperando el micrófono…", "en": "Waiting for the microphone…"}, "stopped": {"es": "En pausa · pulse para seguir", "en": "Paused · tap to resume"}, "speaking": {"es": "Hablando…", "en": "Speaking…"}, "tapEnd": {"es": "Pulse al terminar", "en": "Tap when you finish"}, "listening": {"es": "Escuchando…", "en": "Listening…"}, "translating": {"es": "Traduciendo…", "en": "Translating…"}, "connecting": {"es": "Conectando…", "en": "Connecting…"}, "talkNow": {"es": "Hable ahora", "en": "Speak now"}, "pause": {"es": "⏸ Pausa", "en": "⏸ Pause"}, "resume": {"es": "▶ Seguir", "en": "▶ Resume"}, "noMicDev": {"es": "No hay micrófono en este dispositivo", "en": "No microphone on this device"}, "perm": {"es": "Esperando permiso…", "en": "Waiting for permission…"}, "micDenied": {"es": "El micrófono no funciona: vaya a Ajustes del teléfono → Aplicaciones → Misqal Nova → Permisos → Micrófono → Permitir, y vuelva a abrir la app.", "en": "The microphone does not work: go to phone Settings → Apps → Misqal Nova → Permissions → Microphone → Allow, then reopen the app."}, "tapScreen": {"es": "Toque la pantalla una vez para activar el micrófono", "en": "Tap the screen once to start the microphone"}, "noAudio": {"es": "El micrófono no recibe sonido. Cierre la app y ábrala de nuevo.", "en": "The microphone gets no sound. Close the app and open it again."}, "liveFail": {"es": "El modo directo no funcionó, se usa el modo normal", "en": "Live mode failed, using normal mode"}, "langs": {"es": "Darija · Français · English  ⇄  Español", "en": "Darija · Français · English  ⇄  Español"}};
 const $=id=>document.getElementById(id);
 const T=k=>{const e=TX[k];return e?(e[cfg.ui]||e.es):k};
 function applyUi(){document.documentElement.lang=cfg.ui;
@@ -106,7 +107,7 @@ try{Object.assign(cfg,JSON.parse(localStorage.getItem('ztt')||'{}'))}catch(e){}
 const saveCfg=()=>{try{localStorage.setItem('ztt',JSON.stringify(cfg))}catch(e){}};
 cfg.my='dar';cfg.his='es';
 /* self-update: always load the newest version */
-const APP_V=11;
+const APP_V=12;
 async function checkUpdate(){try{
   const r=await fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'});const t=await r.text();
   const m=/const APP_V=(\d+);/.exec(t);if(m&&+m[1]>APP_V&&!on)location.replace(location.pathname+'?v='+m[1]);
@@ -210,9 +211,25 @@ function addBubble(side,tr,heard,lang){
   const t=document.createElement('div');t.className='tr';t.textContent=tr;t.dir=L[lang].dir;
   const s=document.createElement('div');s.className='src';s.textContent=heard;
   const r=document.createElement('button');r.type='button';r.textContent=T('again');r.onclick=()=>{if(!speaking)queueSpeak(tr,lang)};
-  d.append(t,s,r);$('log').append(d);$('log').scrollTop=1e9;
+  d.append(t,s,r);addActions(d,tr,lang);$('log').append(d);$('log').scrollTop=1e9;
 }
 const msg=t=>{$('msg').textContent=t||''};
+const NB=window.MNShare||null;
+function addActions(d,tr,lang){
+  if(!NB)return;const w=document.createElement('div');w.className='acts';
+  const b1=document.createElement('button');b1.type='button';b1.textContent=T('waText');b1.onclick=()=>{try{NB.shareText(tr)}catch(e){}};
+  const b2=document.createElement('button');b2.type='button';b2.textContent=T('waVoice');b2.onclick=()=>{try{NB.shareVoice(tr,L[lang].tts)}catch(e){}};
+  w.append(b1,b2);d.append(w);
+}
+window.mnShared=()=>{if(!NB)return;let raw='';try{raw=NB.takeShared()}catch(e){}if(!raw)return;
+  let o;try{o=JSON.parse(raw)}catch(e){return}
+  msg(T('gotShared'));
+  if(o.kind==='text'&&o.text)jobs.push({text:String(o.text)});
+  else if(o.kind==='audio'&&o.data){let m=String(o.mime||'audio/ogg').toLowerCase();if(/opus|ogg/.test(m))m='audio/ogg';else if(/mpeg|mp3/.test(m))m='audio/mp3';else if(/mp4|m4a|aac/.test(m))m='audio/aac';else if(/amr/.test(m))m='audio/amr';
+    jobs.push({audio:{data:o.data,mime:m}})}
+  pump()};
+setTimeout(()=>window.mnShared(),1200);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(()=>window.mnShared(),300)});
 const D={peak:0,segs:0,last:'-'};let lastWav='';
 const dbg=()=>{$('dbg').textContent='mic '+(D.peak*1000|0)+' · seg '+D.segs+' · '+D.last};
 $('play').onclick=()=>{if(!lastWav)return;try{const a=new Audio('data:audio/wav;base64,'+lastWav);a.play().catch(()=>{})}catch(e){}};
@@ -224,7 +241,7 @@ async function pump(){
   while(jobs.length){
     const job=jobs.shift();setState();if(job.wav)msg('');
     try{
-      const parts=job.wav?[{inline_data:{mime_type:'audio/wav',data:job.wav}},{text:rules()}]:[{text:rules()+'\n\nThe text (typed, not audio): """'+job.text+'"""'}];
+      const parts=job.audio?[{inline_data:{mime_type:job.audio.mime,data:job.audio.data}},{text:rules()}]:job.wav?[{inline_data:{mime_type:'audio/wav',data:job.wav}},{text:rules()}]:[{text:rules()+'\n\nThe text (typed, not audio): """'+job.text+'"""'}];
       let r=await gemini(parts);
       if(job.wav){D.last=(lastMs/1000).toFixed(1)+'s '+goodModel.replace('gemini-','')+' · '+String(r&&r.speaker)+': '+String((r&&(r.heard||r.translation))||'').slice(0,40);dbg()}
       if(r&&Array.isArray(r))r=r[0];
@@ -338,7 +355,7 @@ function liveConnect(){
     if(sc.outputTranscription&&sc.outputTranscription.text){me.outT+=sc.outputTranscription.text;showLive(me)}
     const parts=(sc.modelTurn&&sc.modelTurn.parts)||[];
     for(const p of parts){const id=p.inlineData;if(id&&id.data)playPcm(id.data,rateOf(id.mimeType))}
-    if(sc.turnComplete){showLive(me);me.inT='';me.outT='';me.bub=null}
+    if(sc.turnComplete){showLive(me);if(me.bub){const o2=me.outT.trim(),ar2=/[\u0600-\u06FF]/.test(o2);addActions(me.bub.d,o2,ar2?cfg.my:cfg.his)}me.inT='';me.outT='';me.bub=null}
   };
   ws.onerror=()=>{};
   ws.onclose=ev=>{const was=me.ready;if(live===me)live=null;
@@ -371,7 +388,7 @@ function showLive(me){
   const out=me.outT.trim();if(!out)return;
   const ar=/[؀-ۿ]/.test(out),lang=ar?cfg.my:cfg.his;
   if(!me.bub){$('empty')?.remove();const d=document.createElement('div');d.className='b '+(ar?'him':'me');
-    const t=document.createElement('div');t.className='tr';const s2=document.createElement('div');s2.className='src';d.append(t,s2);$('log').append(d);me.bub={t,s2}}
+    const t=document.createElement('div');t.className='tr';const s2=document.createElement('div');s2.className='src';d.append(t,s2);$('log').append(d);me.bub={d,t,s2}}
   me.bub.t.textContent=out;me.bub.t.dir=L[lang].dir;me.bub.s2.textContent=me.inT.trim();$('log').scrollTop=1e9;
 }
 
