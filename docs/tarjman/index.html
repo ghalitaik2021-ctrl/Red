@@ -53,7 +53,7 @@ dialog .sec{background:var(--soft)}
 </style>
 </head>
 <body>
-<header><h1>ZT ترجمان <small style="font-size:12px;color:#cfe1dc">v8</small></h1><button id="gear">⚙ الإعدادات</button></header>
+<header><h1>ZT ترجمان <small style="font-size:12px;color:#cfe1dc">v9</small></h1><button id="gear">⚙ الإعدادات</button></header>
 <div class="top">
   <div class="langs" id="langs"></div>
   <button id="orb" aria-label="بدا"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 15a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v7a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V22h2v-3.1a7 7 0 0 0 6-6.9h-2Z"/></svg><span id="orbTxt">ضغط باش تبدا</span></button>
@@ -74,10 +74,6 @@ dialog .sec{background:var(--soft)}
     <li>دخل بحساب Gmail ديالك</li>
     <li>ضغط على <b dir="ltr">Create API key</b></li>
     <li>كوبي المفتاح (كيبدا بـ <span dir="ltr">AIza</span>) وحطو هنا</li></ol></div>
-  <div class="row">
-    <label>أنا كنهضر<select id="myLang"><option value="dar">الدارجة</option><option value="fr">Français</option></select></label>
-    <label>هو كيهضر<select id="hisLang"><option value="es">Español</option><option value="en">English</option></select></label>
-  </div>
   <label>الطريقة<select id="mode"><option value="live">⚡ مباشر (Live) - أسرع</option><option value="classic">عادية</option></select></label>
   <label>حساسية الميكرو (إلا كان الصداع نقصها)<input id="sens" type="range" min="1" max="10" step="1"></label>
   <label>النموذج (Model)<input id="model" dir="ltr" spellcheck="false"></label>
@@ -98,14 +94,15 @@ const $=id=>document.getElementById(id);
 const cfg={key:'',my:'dar',his:'es',sens:5,model:'',mode:'live'};
 try{Object.assign(cfg,JSON.parse(localStorage.getItem('ztt')||'{}'))}catch(e){}
 const saveCfg=()=>{try{localStorage.setItem('ztt',JSON.stringify(cfg))}catch(e){}};
-const showLangs=()=>{$('langs').textContent=L[cfg.my].name+'  ⇄  '+L[cfg.his].name};
+cfg.my='dar';cfg.his='es';
+const showLangs=()=>{$('langs').textContent='الدارجة · Français · English  ⇄  Español'};
 showLangs();
 
 /* ---------- settings ---------- */
 const dlg=$('dlg');
-function openSet(){$('key').value=cfg.key;$('myLang').value=cfg.my;$('hisLang').value=cfg.his;$('sens').value=cfg.sens;$('model').value=cfg.model;$('mode').value=cfg.mode||'live';$('model').placeholder=DEF_MODELS[0];$('keyState').textContent='';dlg.showModal()}
+function openSet(){$('key').value=cfg.key;$('sens').value=cfg.sens;$('model').value=cfg.model;$('mode').value=cfg.mode||'live';$('model').placeholder=DEF_MODELS[0];$('keyState').textContent='';dlg.showModal()}
 $('gear').onclick=openSet;
-function readSet(){cfg.key=$('key').value.trim();cfg.my=$('myLang').value;cfg.his=$('hisLang').value;cfg.sens=+$('sens').value;cfg.model=$('model').value.trim();const nm=$('mode').value;if(nm!==cfg.mode){cfg.mode=nm;liveFail=0;if(typeof stopMic==='function'&&on){stopMic();setTimeout(startMic,300)}}saveCfg();showLangs()}
+function readSet(){cfg.key=$('key').value.trim();cfg.sens=+$('sens').value;cfg.model=$('model').value.trim();const nm=$('mode').value;if(nm!==cfg.mode){cfg.mode=nm;liveFail=0;if(typeof stopMic==='function'&&on){stopMic();setTimeout(startMic,300)}}saveCfg();showLangs()}
 $('saveBtn').onclick=()=>{readSet()};
 $('test').onclick=async()=>{readSet();$('keyState').textContent='كنجرب…';
   try{const r=await gemini([{text:'Reply with JSON {"ok":true}'}]);$('keyState').textContent=r&&r.ok?'✅ المفتاح خدام':'✅ المفتاح خدام'}
@@ -147,9 +144,9 @@ async function gemini(parts){
 function rules(){
   const A=L[cfg.my],B=L[cfg.his];
   const dar=' When writing Moroccan Darija, write it the way Moroccans really speak day to day (words like شنو، واش، بغيت، دابا، فين، مزيان), in Arabic script, NOT Modern Standard Arabic.';
-  return 'Two people are talking face to face through you, a live interpreter. Person A speaks Moroccan Darija or French (or a mix). Person B speaks Spanish or English. '+
-  'Work out who is speaking from the language: Darija, Arabic or French means person A; Spanish or English means person B. '+
-  'If it is person A, translate what they said into '+B.en+'. If it is person B, translate it into '+A.en+'.'+dar+
+  return 'You are a live interpreter. Detect the language of what was said. '+
+  'If it is Moroccan Darija, Arabic, French or English (or a mix of them), that is speaker "A": translate it into Spanish. '+
+  'If it is Spanish, that is speaker "B": translate it into Moroccan Darija.'+dar+
   ' Keep the translation natural, spoken and short, same meaning and politeness. Do not add anything. '+
   'Even if the audio is quiet, short, unclear or has background noise, do your best to understand the words. Use speaker "none" ONLY if there are no spoken words at all. '+
   'Reply with JSON only: {"speaker":"A"|"B"|"none","heard":"what was said, in its original language","translation":"the translation"}';
@@ -301,9 +298,9 @@ const LIVE_MODELS=['gemini-3.1-flash-live-preview','gemini-2.5-flash-native-audi
 let live=null,liveFail=0,liveMi=0,playT=0,srcs=[],playEndTimer=0;
 const useLive=()=>cfg.mode!=='classic'&&liveFail<LIVE_MODELS.length*2;
 function liveRules(){const A=L[cfg.my],B=L[cfg.his];
-  return 'You are a simultaneous interpreter between two people, and nothing else. Person A speaks Moroccan Darija or French. Person B speaks Spanish or English. '+
-  'Each time someone finishes a sentence: if it was person A (Darija, Arabic or French), say ONLY its translation in '+B.en+'. '+
-  'If it was person B (Spanish or English), say ONLY its translation in '+(cfg.my==='dar'?'Moroccan Darija, the way Moroccans really speak day to day, not Modern Standard Arabic':A.en)+'. '+
+  return 'You are a simultaneous interpreter, and nothing else. Each time someone finishes a sentence, detect its language: '+
+  'if it is Moroccan Darija, Arabic, French or English, say ONLY its translation in Spanish. '+
+  'If it is Spanish, say ONLY its translation in Moroccan Darija, the way Moroccans really speak day to day, not Modern Standard Arabic. '+
   'Never answer questions yourself, never greet, never comment, never explain, never add anything. Translate in the first person exactly what the speaker said. If you only hear noise, stay silent.'}
 function liveConnect(){
   if(!cfg.key||!useLive()||live)return;
