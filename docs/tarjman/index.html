@@ -53,7 +53,7 @@ dialog .sec{background:var(--soft)}
 </style>
 </head>
 <body>
-<header><h1>ZT ترجمان <small style="font-size:12px;color:#cfe1dc">v9</small></h1><button id="gear">⚙ الإعدادات</button></header>
+<header><h1>ZT ترجمان <small style="font-size:12px;color:#cfe1dc">v10</small></h1><button id="gear">⚙ الإعدادات</button></header>
 <div class="top">
   <div class="langs" id="langs"></div>
   <button id="orb" aria-label="بدا"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 15a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v7a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V22h2v-3.1a7 7 0 0 0 6-6.9h-2Z"/></svg><span id="orbTxt">ضغط باش تبدا</span></button>
@@ -95,6 +95,14 @@ const cfg={key:'',my:'dar',his:'es',sens:5,model:'',mode:'live'};
 try{Object.assign(cfg,JSON.parse(localStorage.getItem('ztt')||'{}'))}catch(e){}
 const saveCfg=()=>{try{localStorage.setItem('ztt',JSON.stringify(cfg))}catch(e){}};
 cfg.my='dar';cfg.his='es';
+/* self-update: always load the newest version */
+const APP_V=10;
+async function checkUpdate(){try{
+  const r=await fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'});const t=await r.text();
+  const m=/const APP_V=(\d+);/.exec(t);if(m&&+m[1]>APP_V&&!on)location.replace(location.pathname+'?v='+m[1]);
+}catch(e){}}
+setTimeout(checkUpdate,1500);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
 const showLangs=()=>{$('langs').textContent='الدارجة · Français · English  ⇄  Español'};
 showLangs();
 
