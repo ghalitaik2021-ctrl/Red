@@ -107,7 +107,7 @@ try{Object.assign(cfg,JSON.parse(localStorage.getItem('ztt')||'{}'))}catch(e){}
 const saveCfg=()=>{try{localStorage.setItem('ztt',JSON.stringify(cfg))}catch(e){}};
 cfg.my='dar';cfg.his='es';
 /* self-update: always load the newest version */
-const APP_V=13;
+const APP_V=14;
 async function checkUpdate(){try{
   const r=await fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'});const t=await r.text();
   const m=/const APP_V=(\d+);/.exec(t);if(m&&+m[1]>APP_V&&!on)location.replace(location.pathname+'?v='+m[1]);
@@ -223,16 +223,17 @@ function addActions(d,tr,lang){
 }
 const VOICE='Charon',TTS_MODELS=['gemini-3.1-flash-tts-preview','gemini-2.5-flash-preview-tts'];
 async function geminiTTS(text,lang){
-  const how=lang==='dar'?'Read this aloud in Moroccan Darija with a natural Moroccan accent, calm male voice: ':lang==='es'?'Read this aloud in natural Spanish, calm male voice: ':'Read this aloud naturally: ';
+  const how=lang==='dar'?'Read the following text aloud, completely and word for word, in Moroccan Darija with a natural Moroccan accent:\n':lang==='es'?'Read the following text aloud, completely and word for word, in natural Spanish:\n':'Read the following text aloud, completely and word for word:\n';
   for(const m of TTS_MODELS){
     const r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent',{method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':cfg.key},
       body:JSON.stringify({contents:[{parts:[{text:how+text}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:VOICE}}}}})});
     if(!r.ok)continue;
-    const j=await r.json();const p=((j.candidates||[])[0]?.content?.parts||[]).find(x=>x.inlineData&&x.inlineData.data);
-    if(!p)continue;
-    const bin=atob(p.inlineData.data),n=bin.length>>1,pcm=new Int16Array(n);
+    const j=await r.json();const ps=((j.candidates||[])[0]?.content?.parts||[]).filter(x=>x.inlineData&&x.inlineData.data);
+    if(!ps.length)continue;
+    let bin='';for(const q of ps)bin+=atob(q.inlineData.data);
+    const n=bin.length>>1;if(n<2400)continue;const pcm=new Int16Array(n);
     for(let i=0;i<n;i++){let v=bin.charCodeAt(2*i)|(bin.charCodeAt(2*i+1)<<8);if(v>32767)v-=65536;pcm[i]=v}
-    return pcmToWavB64(pcm,rateOf(p.inlineData.mimeType));
+    return pcmToWavB64(pcm,rateOf(ps[0].inlineData.mimeType));
   }
   throw new Error('tts');
 }
