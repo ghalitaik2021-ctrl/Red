@@ -10,10 +10,11 @@ import '../subscription.dart';
 import '../widgets/stb.dart';
 import 'downloads_screen.dart';
 import 'live_screen.dart';
+import 'replay_channels_screen.dart';
 import 'settings_screen.dart';
 import 'vod_screen.dart';
 
-enum _Kind { exit, tv, films, series, downloads, settings }
+enum _Kind { exit, tv, replay, films, series, downloads, settings }
 
 class _TileDef {
   final _Kind kind;
@@ -27,6 +28,8 @@ const _tiles = [
   _TileDef(_Kind.exit, 'QUITTER', Icons.power_settings_new, []),
   _TileDef(_Kind.tv, 'TV', Icons.live_tv_rounded,
       [Color(0xFF1B5E7A), Color(0xFF0B2A3A)]),
+  _TileDef(_Kind.replay, 'REPLAY', Icons.history_rounded,
+      [Color(0xFFC0392B), Color(0xFF4A0F0A)]),
   _TileDef(_Kind.films, 'VIDÉO CLUB', Icons.movie_creation_rounded,
       [Color(0xFFE8590C), Color(0xFF7A1F05)]),
   _TileDef(_Kind.series, 'SÉRIES', Icons.video_library_rounded,
@@ -125,6 +128,12 @@ class _HomeScreenState extends State<HomeScreen> {
           for (final g in _cats[k] ?? const <Genre>[])
             (g.id, g.title.toUpperCase()),
         ];
+      case _Kind.replay:
+        return [
+          ('__all__', 'TOUTES'),
+          for (final g in _cats[_Kind.tv] ?? const <Genre>[])
+            (g.id, g.title.toUpperCase()),
+        ];
       case _Kind.films:
       case _Kind.series:
         return [
@@ -184,6 +193,8 @@ class _HomeScreenState extends State<HomeScreen> {
     final Widget screen = switch (t.kind) {
       _Kind.tv => LiveScreen(
           initialGenre: sel?.$1 ?? '__all__', initialTitle: sel?.$2),
+      _Kind.replay =>
+        ReplayChannelsScreen(initialGenre: sel?.$1 ?? '__all__'),
       _Kind.films => VodScreen(module: 'vod', initialCategory: sel?.$1),
       _ => VodScreen(module: 'series', initialCategory: sel?.$1),
     };
