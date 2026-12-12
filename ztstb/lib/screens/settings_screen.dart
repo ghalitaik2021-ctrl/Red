@@ -68,14 +68,19 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ..showSnackBar(SnackBar(content: Text(m)));
   }
 
-  Future<void> _add() async {
-    final name = TextEditingController();
-    final url = TextEditingController(text: 'http://');
+  Future<void> _add() => _edit(null);
+
+  /// Add a new portal/list (old == null) or change an existing one.
+  Future<void> _edit(Portal? old) async {
+    final name = TextEditingController(text: old?.name ?? '');
+    final url = TextEditingController(text: old?.url ?? 'http://');
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
         backgroundColor: kPanel,
-        title: Text(isM3u ? 'Ajouter une liste M3U' : 'Ajouter un portail'),
+        title: Text(old != null
+            ? (isM3u ? 'Modifier la liste' : 'Modifier le portail')
+            : (isM3u ? 'Ajouter une liste M3U' : 'Ajouter un portail')),
         content: SizedBox(
           width: 460,
           child: Column(
@@ -121,11 +126,20 @@ class _SettingsScreenState extends State<SettingsScreen> {
             : name.text.trim(),
         url: u);
     final local = await Device.localPortals();
-    local.removeWhere((e) => Stalker.normalize(e.url) == u);
-    local.add(p);
+    final at = old == null ? -1 : local.indexWhere((e) => e.url == old.url);
+    local.removeWhere((e) =>
+        Stalker.normalize(e.url) == u || (old != null && e.url == old.url));
+    if (at >= 0 && at <= local.length) {
+      local.insert(at, p);
+    } else {
+      local.add(p);
+    }
     await Device.saveLocalPortals(local);
     await _init();
-    _connect(p);
+    // Reconnect when it is new, or when the edited one was the active portal.
+    if (old == null || Session.portal?.url == old.url || old.url != u) {
+      _connect(p);
+    }
   }
 
   Future<void> _delete(Portal p) async {
@@ -133,6 +147,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
     local.removeWhere((e) => e.url == p.url);
     await Device.saveLocalPortals(local);
     await _init();
+    _toast(isM3u ? 'Liste supprimée.' : 'Portail supprimé.');
   }
 
   @override
@@ -278,7 +293,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   style: TextStyle(color: kMuted)),
             ),
           for (final p in _portals)
-            StbRow(
+            Row(children: [
+              Expanded(child: StbRow(
               leadingWidget: Icon(
                   p.remote ? Icons.cloud_outlined : Icons.link,
                   color: kMuted,
@@ -303,13 +319,48 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       : null,
               onTap: () => _connect(p),
               onLongPress: p.remote ? null : () => _confirmDelete(p),
-            ),
+            )),
+              if (!p.remote) ...[
+                const SizedBox(width: 6),
+                _actionButton(Icons.edit_outlined, 'Modifier', kAccent,
+                    () => _edit(p)),
+                const SizedBox(width: 4),
+                _actionButton(Icons.delete_outline, 'Supprimer',
+                    Colors.redAccent, () => _confirmDelete(p)),
+              ] else
+                const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 10),
+                  child: Tooltip(
+                    message: 'Ajouté à distance (modifiable depuis le panneau)',
+                    child: Icon(Icons.lock_outline, color: kMuted, size: 18),
+                  ),
+                ),
+            ]),
           if (Session.error != null && Session.portal != null) ...[
             const SizedBox(height: 8),
             Text('Erreur : ${Session.error}',
                 style: const TextStyle(color: Colors.redAccent)),
           ],
         ],
+      ),
+    );
+  }
+
+  /// Big focusable button: works with a finger and with a TV remote.
+  Widget _actionButton(
+      IconData icon, String tip, Color color, VoidCallback onTap) {
+    return Material(
+      color: kPanelLight,
+      borderRadius: BorderRadius.circular(8),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(8),
+        focusColor: color.withOpacity(0.35),
+        onTap: onTap,
+        child: Tooltip(
+          message: tip,
+          child: SizedBox(
+              width: 46, height: 46, child: Icon(icon, color: color, size: 22)),
+        ),
       ),
     );
   }
