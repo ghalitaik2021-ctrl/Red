@@ -114,8 +114,8 @@ class Device {
   /// Link (and QR code) to edit this device's portals from a phone or PC.
   static Future<String> editLink() async {
     final m = await mac();
-    final k = await key();
-    return '$websiteUrl?mac=${Uri.encodeComponent(m)}&key=$k';
+    final page = isM3u ? 'liste-m3u' : 'portail';
+    return '$websiteUrl$page?mac=${Uri.encodeComponent(m)}';
   }
 
   // ----- Portals -----

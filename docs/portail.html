@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Smart ZTR – Ajouter mon portail</title>
+<meta name="description" content="Ajoutez le lien de votre portail à Smart ZTR avec votre adresse MAC.">
+<link rel="icon" href="smartztr.png">
+<style>
+  :root {
+    --bg: #061821; --panel: #0f2c38; --line: #1f4b5c; --text: #e8eefc;
+    --muted: #8faebb; --cyan: #FFB627; --violet: #F28A00; --red: #ff5c7a; --green: #2ee59d;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: var(--text); background: var(--bg);
+    background-image:
+      radial-gradient(900px 500px at 10% -10%, rgba(255,182,39,.25), transparent 60%),
+      radial-gradient(800px 500px at 110% 10%, rgba(13,52,67,.9), transparent 60%),
+      radial-gradient(700px 400px at 50% 120%, rgba(255,92,122,.18), transparent 60%);
+  }
+  header { display: flex; align-items: center; gap: 14px; padding: 22px 24px; max-width: 980px; margin: 0 auto; }
+  header img { width: 52px; height: 52px; border-radius: 14px; }
+  .logo { font-size: 30px; font-weight: 900; letter-spacing: 4px;
+    background: linear-gradient(90deg, var(--cyan), var(--violet)); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  main { max-width: 980px; margin: 0 auto; padding: 0 20px 60px; }
+  .hero { text-align: center; margin: 18px 0 28px; }
+  .hero h1 { font-size: clamp(26px, 5vw, 40px); margin: 0 0 8px; }
+  .hero p { color: var(--muted); margin: 0; font-size: 17px; }
+  .card { background: rgba(19,28,46,.9); border: 1px solid var(--line); border-radius: 20px; padding: 26px; max-width: 520px; margin: 0 auto 22px; box-shadow: 0 20px 60px rgba(0,0,0,.35); }
+  .card h2 { margin: 0 0 18px; font-size: 20px; }
+  label { display: block; font-size: 14px; color: var(--muted); margin: 14px 0 6px; }
+  input { width: 100%; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--line); background: #0d1526; color: var(--text); font-size: 17px; outline: none; }
+  input:focus { border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(255,182,39,.2); }
+  input.mono { font-family: ui-monospace, Menlo, Consolas, monospace; letter-spacing: 1.5px; text-transform: uppercase; }
+  button { cursor: pointer; border: 0; border-radius: 12px; padding: 14px 18px; font-size: 16px; font-weight: 700; color: white; }
+  .primary { width: 100%; margin-top: 20px; background: linear-gradient(90deg, var(--cyan), var(--violet)); color: #1c1400; }
+  .primary:disabled { opacity: .6; cursor: wait; }
+  .ghost { background: transparent; color: var(--muted); border: 1px solid var(--line); padding: 10px 14px; font-size: 14px; }
+  .danger { background: rgba(255,92,122,.15); color: var(--red); padding: 10px 14px; font-size: 14px; }
+  .msg { margin-top: 14px; padding: 12px 14px; border-radius: 12px; font-size: 15px; display: none; }
+  .msg.err { display: block; background: rgba(255,92,122,.12); color: var(--red); }
+  .msg.ok { display: block; background: rgba(46,229,157,.12); color: var(--green); }
+  .device { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px; }
+  .device .mac { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 18px; font-weight: 700; color: var(--cyan); }
+  .pl { display: flex; align-items: center; gap: 12px; padding: 14px; border: 1px solid var(--line); border-radius: 14px; margin-top: 10px; background: #0d1526; }
+  .pl .info { flex: 1; min-width: 0; }
+  .pl .name { font-weight: 700; }
+  .pl .url { color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .empty { color: var(--muted); text-align: center; padding: 18px 0 6px; }
+  .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin: 34px 0 0; }
+  .step { background: rgba(19,28,46,.7); border: 1px solid var(--line); border-radius: 16px; padding: 18px; }
+  .step b { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; margin-bottom: 8px;
+    background: linear-gradient(135deg, var(--cyan), var(--violet)); }
+  .step p { margin: 0; color: var(--muted); }
+  footer { text-align: center; color: var(--muted); font-size: 13px; padding: 20px; }
+  .hidden { display: none !important; }
+  .row-btns { display: flex; gap: 8px; }
+  .edit { background: rgba(255,182,39,.15); color: var(--cyan); padding: 10px 14px; font-size: 14px; }
+
+  .nav { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; max-width: 980px; margin: -6px auto 6px; padding: 0 14px; }
+  .nav a { color: var(--text); text-decoration: none; padding: 9px 14px; border-radius: 99px; border: 1px solid var(--line); font-weight: 700; font-size: 14px; background: rgba(15,44,56,.7); }
+  .nav a.on { background: var(--cyan); color: #1c1400; border-color: var(--cyan); }
+
+  .lock { color: var(--muted); font-size: 13px; white-space: nowrap; }
+  .tip { color: var(--muted); font-size: 14px; margin: 10px 0 0; line-height: 1.5; }
+</style>
+</head>
+<body>
+<header>
+  <img src="smartztr.png" alt="">
+  <div class="logo">SMART ZTR</div>
+</header>
+<nav class="nav"><a href="/">Accueil</a><a href="/activer">Activer</a><a href="/portail" class="on">Smart ZTR</a><a href="/liste-m3u">Smart ZTR M3U</a></nav>
+<main>
+  <section class="hero">
+    <h1>Ajouter mon portail</h1>
+    <p>Smart ZTR : entrez votre adresse MAC et le lien de votre portail.</p>
+  </section>
+
+  <div class="card" id="loginCard">
+    <h2>Votre appareil</h2>
+    <form id="loginForm">
+      <label for="mac">Adresse MAC (affichée dans l'application)</label>
+      <input id="mac" class="mono" placeholder="00:1A:79:XX:XX:XX" autocomplete="off" required>
+      <button class="primary" id="loginBtn" type="submit">Continuer</button>
+      <div class="msg" id="loginMsg"></div>
+    </form>
+  </div>
+
+  <div class="card hidden" id="listCard">
+    <div class="device">
+      <div>
+        <div style="color:var(--muted);font-size:13px">Appareil</div>
+        <div class="mac" id="devMac"></div>
+      </div>
+      <button class="ghost" id="logout" type="button">Changer</button>
+    </div>
+    <h2 style="margin-top:18px">Mes portails</h2>
+    <div id="list"></div>
+    <div class="msg" id="listMsg"></div>
+  </div>
+
+  <div class="card hidden" id="addCard">
+    <h2 id="formTitle">Ajouter un portail</h2>
+    <form id="addForm">
+      <label for="plName">Nom</label>
+      <input id="plName" placeholder="Ex : Mon portail" maxlength="60">
+      <label for="plUrl">Lien du portail</label>
+      <input id="plUrl" placeholder="http://exemple.com:8080/c/" required>
+      <button class="primary" id="addBtn" type="submit">Ajouter le portail</button>
+      <button class="ghost hidden" id="cancelEdit" type="button" style="width:100%;margin-top:10px">Annuler la modification</button>
+      <div class="msg" id="addMsg"></div>
+      <p class="tip">Ensuite, dans l'application : <strong>Paramètres → Actualiser</strong>, ou redémarrez l'application.</p>
+    </form>
+  </div>
+
+  <section class="steps">
+    <div class="step"><b>1</b><p>Ouvrez l'application <strong>Smart ZTR</strong> : votre adresse MAC s'affiche.</p></div>
+    <div class="step"><b>2</b><p>Entrez la MAC ici et ajoutez le lien de votre portail.</p></div>
+    <div class="step"><b>3</b><p>Dans l'application : <strong>Paramètres → Actualiser</strong>. C'est prêt.</p></div>
+  </section>
+</main>
+
+<footer>Smart ZTR est un lecteur multimédia et ne fournit aucun contenu.</footer>
+
+<script>
+const SUPABASE_URL = 'https://jydjaztpyieaaunzmftk.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_pSz_ApDvvtrY5JbuAPFvlA_ZNjaEkf-';
+const APP = 'smartztr';
+const STORE = 'smartztr_mac_' + APP;
+const $ = (id) => document.getElementById(id);
+let mac = null;
+let items = [];
+let editing = null; // item being changed
+
+function show(el, text, ok) {
+  el.textContent = text;
+  el.className = 'msg ' + (text ? (ok ? 'ok' : 'err') : '');
+}
+
+function normMac(v) {
+  const h = String(v || '').toUpperCase().replace(/[^0-9A-F]/g, '');
+  if (h.length !== 12) return null;
+  return h.match(/.{2}/g).join(':');
+}
+
+async function rpc(fn, body) {
+  const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/${fn}`, {
+    method: 'POST',
+    headers: { 'apikey': SUPABASE_KEY, 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  const data = await r.json().catch(() => null);
+  if (!r.ok) throw new Error((data && (data.message || data.hint)) || 'Erreur serveur, réessayez.');
+  return data;
+}
+
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+
+function render() {
+  $('devMac').textContent = mac;
+  const box = $('list');
+  if (!items.length) {
+    box.innerHTML = '<div class="empty">Aucun portail pour le moment.</div>';
+    return;
+  }
+  box.innerHTML = items.map((p, i) => `
+    <div class="pl">
+      <div class="info">
+        <div class="name">${esc(p.name)}</div>
+        <div class="url">${esc(p.url)}</div>
+      </div>
+      ${p.mine
+        ? `<div class="row-btns">
+             <button class="edit" type="button" data-edit="${i}">Modifier</button>
+             <button class="danger" type="button" data-del="${i}">Supprimer</button>
+           </div>`
+        : '<span class="lock">🔒 Ajouté par votre revendeur</span>'}
+    </div>`).join('');
+}
+
+function resetForm() {
+  editing = null;
+  $('addForm').reset();
+  $('formTitle').textContent = 'Ajouter un portail';
+  $('addBtn').textContent = 'Ajouter le portail';
+  $('cancelEdit').classList.add('hidden');
+}
+
+async function openDevice(m) {
+  items = await rpc('customer_portals', { p_app: APP, p_mac: m });
+  mac = m;
+  try { localStorage.setItem(STORE, m); } catch (_) {}
+  $('loginCard').classList.add('hidden');
+  $('listCard').classList.remove('hidden');
+  $('addCard').classList.remove('hidden');
+  render();
+}
+
+$('loginForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const m = normMac($('mac').value);
+  if (!m) return show($('loginMsg'), 'Adresse MAC invalide (exemple : 00:1A:79:12:34:56).');
+  $('loginBtn').disabled = true;
+  show($('loginMsg'), '');
+  try {
+    await openDevice(m);
+  } catch (err) {
+    show($('loginMsg'), err.message);
+  } finally {
+    $('loginBtn').disabled = false;
+  }
+});
+
+$('logout').addEventListener('click', () => {
+  mac = null;
+  items = [];
+  resetForm();
+  try { localStorage.removeItem(STORE); } catch (_) {}
+  $('listCard').classList.add('hidden');
+  $('addCard').classList.add('hidden');
+  $('loginCard').classList.remove('hidden');
+  $('mac').value = '';
+  $('mac').focus();
+});
+
+$('list').addEventListener('click', async (e) => {
+  const ed = e.target.closest('[data-edit]');
+  const del = e.target.closest('[data-del]');
+  if (ed) {
+    editing = items[+ed.dataset.edit];
+    $('plName').value = editing.name;
+    $('plUrl').value = editing.url;
+    $('formTitle').textContent = 'Modifier';
+    $('addBtn').textContent = 'Enregistrer';
+    $('cancelEdit').classList.remove('hidden');
+    $('addCard').scrollIntoView({ behavior: 'smooth' });
+    return;
+  }
+  if (del) {
+    const p = items[+del.dataset.del];
+    if (!confirm('Supprimer « ' + p.name + ' » ?')) return;
+    try {
+      items = await rpc('customer_del_portal', { p_app: APP, p_mac: mac, p_id: p.id });
+      if (editing && editing.id === p.id) resetForm();
+      render();
+      show($('listMsg'), 'Supprimé.', true);
+    } catch (err) {
+      show($('listMsg'), err.message);
+    }
+  }
+});
+
+$('cancelEdit').addEventListener('click', resetForm);
+
+$('addForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const name = $('plName').value.trim();
+  const url = $('plUrl').value.trim();
+  if (url.length < 8) return show($('addMsg'), 'Entrez un lien valide.');
+  $('addBtn').disabled = true;
+  show($('addMsg'), '');
+  try {
+    const old = editing;
+    if (old && old.url === url) {
+      // Only the name changed: remove then add back with the new name.
+      await rpc('customer_del_portal', { p_app: APP, p_mac: mac, p_id: old.id });
+      items = await rpc('customer_add_portal', { p_app: APP, p_mac: mac, p_name: name, p_url: url });
+    } else {
+      items = await rpc('customer_add_portal', { p_app: APP, p_mac: mac, p_name: name, p_url: url });
+      if (old) items = await rpc('customer_del_portal', { p_app: APP, p_mac: mac, p_id: old.id });
+    }
+    resetForm();
+    render();
+    show($('addMsg'), old ? 'Modifié ✔' : 'Ajouté ✔ Dans l\'application : Paramètres → Actualiser.', true);
+  } catch (err) {
+    show($('addMsg'), err.message);
+  } finally {
+    $('addBtn').disabled = false;
+  }
+});
+
+// MAC from the app's QR code (?mac=...) or from the last visit.
+(async () => {
+  const q = new URLSearchParams(location.search);
+  let saved = null;
+  try { saved = localStorage.getItem(STORE); } catch (_) {}
+  const m = normMac(q.get('mac') || saved || '');
+  if (!m) return;
+  $('mac').value = m;
+  try { await openDevice(m); } catch (err) { show($('loginMsg'), err.message); }
+})();
+</script>
+</body>
+</html>

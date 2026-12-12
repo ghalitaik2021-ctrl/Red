@@ -331,7 +331,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 10),
                   child: Tooltip(
-                    message: 'Ajouté à distance (modifiable depuis le panneau)',
+                    message: 'Ajouté à distance (modifiable sur smartztr.com)',
                     child: Icon(Icons.lock_outline, color: kMuted, size: 18),
                   ),
                 ),
