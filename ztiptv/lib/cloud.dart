@@ -12,8 +12,8 @@ const supabaseUrl = 'https://jydjaztpyieaaunzmftk.supabase.co';
 const supabaseKey = 'sb_publishable_pSz_ApDvvtrY5JbuAPFvlA_ZNjaEkf-';
 
 /// Website where customers add their playlist with their MAC + Device Key.
-const websiteUrl = 'https://ghalitaik2021-ctrl.github.io/Red/';
-const websiteLabel = 'ghalitaik2021-ctrl.github.io/Red';
+const websiteUrl = 'https://smartztr.com/';
+const websiteLabel = 'smartztr.com';
 
 class DeviceRecord {
   final String mac;
