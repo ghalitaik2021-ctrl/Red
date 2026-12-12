@@ -78,6 +78,10 @@
   .wide { max-width: 760px; }
   .inline { display: flex; gap: 8px; } .inline input { flex: 1; }
   .inline button { white-space: nowrap; }
+
+  .nav { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; max-width: 980px; margin: -6px auto 6px; padding: 0 14px; }
+  .nav a { color: var(--text); text-decoration: none; padding: 9px 14px; border-radius: 99px; border: 1px solid var(--line); font-weight: 700; font-size: 14px; background: rgba(15,44,56,.7); }
+  .nav a.on { background: var(--cyan); color: #1c1400; border-color: var(--cyan); }
 </style>
 </head>
 <body>
@@ -85,6 +89,7 @@
   <img src="smartztr.png" alt="">
   <div class="logo">SMART ZTR</div>
 </header>
+<nav class="nav"><a href="/">Accueil</a><a href="/activer">Activer</a><a href="/playlist">Ma liste / portail</a><a href="/revendeur" class="on">Revendeur</a></nav>
 <main>
   <section class="hero">
     <h1>Espace revendeur</h1>
