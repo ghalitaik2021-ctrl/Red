@@ -167,7 +167,7 @@ class _ExpiredScreenState extends State<ExpiredScreen> {
                   ),
                   const SizedBox(height: 10),
                   Text(
-                    'Contactez votre revendeur pour activer ${widget.appName} sur cet appareil.\n1 an ou à vie.',
+                    'Contactez votre revendeur, ou payez en ligne sur smartztr.com/activer pour activer ${widget.appName} sur cet appareil.\n1 an ou à vie.',
                     textAlign: TextAlign.center,
                     style: const TextStyle(color: Colors.white70, height: 1.4),
                   ),

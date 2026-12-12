@@ -195,6 +195,20 @@
       <div id="ptList" style="margin-top:12px"></div>
     </div>
     <div class="card">
+      <h2>Prix du paiement PayPal (en $)</h2>
+      <form id="priceForm">
+        <div class="inline">
+          <div style="flex:1"><label for="prYear">1 an</label><input id="prYear" type="number" step="0.01" min="1" value="10" required></div>
+          <div style="flex:1"><label for="prLife">À vie</label><input id="prLife" type="number" step="0.01" min="1" value="17" required></div>
+        </div>
+        <button class="primary" type="submit">Enregistrer les prix</button>
+        <div class="msg" id="priceMsg"></div>
+      </form>
+      <h2 style="margin-top:18px">Ventes PayPal</h2>
+      <div id="sales" style="overflow-x:auto"><div class="empty">—</div></div>
+    </div>
+
+    <div class="card">
       <h2>Durée de l'essai gratuit</h2>
       <form id="trialForm">
         <label for="trialDays">Jours</label>
@@ -262,6 +276,7 @@ async function enter() {
   $('stAct').textContent = o.stats.active;
   $('stTrial').textContent = o.trial_days;
   $('trialDays').value = o.trial_days;
+  loadSales();
   const rs = o.resellers;
   $('credUser').innerHTML = rs.map(r => `<option value="${esc(r.username)}">${esc(r.username)} (${r.credits})</option>`).join('');
   if (!rs.length) { $('resList').innerHTML = '<div class="empty">Aucun revendeur</div>'; return; }
@@ -377,6 +392,24 @@ $('ptForm').addEventListener('submit', async (e) => {
     show($('ptMsg'), 'Portail ajouté ✔ Il apparaît dans l\'application du client (moins d\'une minute, ou au redémarrage).', 'ok');
   } catch (err) { show($('ptMsg'), err.message); }
 });
+
+form('priceForm', 'priceMsg', async () => {
+  await rpc('admin_set_prices', { p_pass: pass, p_year: parseFloat($('prYear').value), p_life: parseFloat($('prLife').value) });
+  return 'Prix enregistrés ✔';
+});
+async function loadSales() {
+  try {
+    const p = await rpc('public_prices');
+    if (p) { $('prYear').value = p.year; $('prLife').value = p.life; }
+    const rows = await rpc('admin_paypal_sales', { p_pass: pass });
+    if (!rows.length) { $('sales').innerHTML = '<div class="empty">Aucune vente pour le moment</div>'; return; }
+    const total = rows.reduce((a, r) => a + Number(r.amount), 0);
+    $('sales').innerHTML = `<p><b>${rows.length}</b> vente(s) · total <b class="plus">${total.toFixed(2)} $</b></p>` +
+      '<table><tr><th>Date</th><th>Appli</th><th>MAC</th><th>Formule</th><th>$</th></tr>' +
+      rows.map(r => `<tr><td>${fmtDate(r.created_at)}</td><td>${esc(APPS[r.app] || r.app)}</td><td class="mono">${esc(r.mac)}</td>` +
+        `<td>${r.plan === 'life' ? 'À vie' : '1 an'}</td><td class="plus">${Number(r.amount).toFixed(2)}</td></tr>`).join('') + '</table>';
+  } catch (e) { $('sales').innerHTML = '<div class="empty">' + esc(e.message) + '</div>'; }
+}
 </script>
 </body>
 </html>

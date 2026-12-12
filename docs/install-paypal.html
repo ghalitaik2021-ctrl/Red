@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex"><title>Installation PayPal</title>
+<style>
+body{margin:0;font-family:system-ui,sans-serif;background:#061821;color:#e8eefc;padding:18px}
+button{width:100%;padding:16px;font-size:18px;font-weight:800;border:0;border-radius:14px;background:#FFB627;color:#1c1400;margin-top:8px}
+textarea{width:100%;height:28vh;margin-top:10px;border-radius:10px;background:#0f2c38;color:#9fb3d1;border:1px solid #1f4b5c;font:11px monospace;padding:8px;box-sizing:border-box}
+h2{margin:26px 0 4px;color:#FFB627} p{line-height:1.5}
+.ok{display:none;color:#2ee59d;font-weight:700;text-align:center;margin-top:6px}
+</style></head><body>
+<h2>1. Code SQL</h2>
+<p dir="rtl" style="text-align:right">كوبي ولصق فـ Supabase ← SQL Editor ← Run</p>
+<button data-t="sql">📋 Copier le code SQL</button><div class="ok" id="ok-sql">✔ Copié</div>
+<textarea id="sql" readonly>-- ============================================================
+-- Paiement PayPal automatique (à coller UNE FOIS dans Supabase &gt; SQL Editor &gt; Run)
+-- 1 an = 10 $, à vie = 17 $ (modifiable dans la page admin).
+-- ============================================================
+
+alter table public.panel_settings add column if not exists price_year numeric not null default 10;
+alter table public.panel_settings add column if not exists price_life numeric not null default 17;
+
+create table if not exists public.paypal_orders (
+  order_id text primary key,
+  app text not null,
+  mac text not null,
+  plan text not null,
+  amount numeric not null,
+  created_at timestamptz not null default now()
+);
+alter table public.paypal_orders enable row level security;
+
+-- Appelée uniquement par la fonction serveur &quot;paypal-capture&quot; (après vérification PayPal).
+create or replace function public.paypal_activate(p_order text, p_app text, p_mac text, p_plan text, p_amount numeric)
+returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare st panel_settings; need numeric; s subscriptions; m text := _norm_mac(p_mac);
+begin
+  if length(m) &lt;&gt; 17 then raise exception &#x27;MAC invalide&#x27;; end if;
+  if exists (select 1 from paypal_orders where order_id = p_order) then
+    select * into s from subscriptions where app = lower(p_app) and mac = m;
+    return _sub_json(s);
+  end if;
+  select * into st from panel_settings where id = 1;
+  need := case p_plan when &#x27;year&#x27; then st.price_year when &#x27;life&#x27; then st.price_life end;
+  if need is null then raise exception &#x27;Formule inconnue&#x27;; end if;
+  if p_amount &lt; need then raise exception &#x27;Montant insuffisant&#x27;; end if;
+  insert into paypal_orders (order_id, app, mac, plan, amount) values (p_order, lower(p_app), m, p_plan, p_amount);
+  insert into subscriptions (app, mac) values (lower(p_app), m) on conflict do nothing;
+  select * into s from subscriptions where app = lower(p_app) and mac = m;
+  if not s.lifetime then
+    s := _activate(p_app, m, case p_plan when &#x27;life&#x27; then 2 else 1 end, null);
+  end if;
+  return _sub_json(s);
+end $$;
+
+create or replace function public.public_prices() returns jsonb
+language sql stable security definer set search_path = public as $$
+  select jsonb_build_object(&#x27;year&#x27;, price_year, &#x27;life&#x27;, price_life) from panel_settings where id = 1
+$$;
+
+create or replace function public.admin_set_prices(p_pass text, p_year numeric, p_life numeric) returns boolean
+language plpgsql security definer set search_path = public, extensions as $$
+begin
+  if not _is_admin(p_pass) then raise exception &#x27;Mot de passe admin incorrect&#x27;; end if;
+  if p_year &lt; 1 or p_life &lt; 1 then raise exception &#x27;Prix invalide&#x27;; end if;
+  update panel_settings set price_year = p_year, price_life = p_life where id = 1;
+  return true;
+end $$;
+
+create or replace function public.admin_paypal_sales(p_pass text) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+begin
+  if not _is_admin(p_pass) then raise exception &#x27;Mot de passe admin incorrect&#x27;; end if;
+  return coalesce((select jsonb_agg(to_jsonb(o) order by o.created_at desc)
+    from (select order_id, app, mac, plan, amount, created_at from paypal_orders
+          order by created_at desc limit 200) o), &#x27;[]&#x27;::jsonb);
+end $$;
+
+revoke all on function public.paypal_activate(text, text, text, text, numeric) from public, anon, authenticated;
+grant execute on function public.paypal_activate(text, text, text, text, numeric) to service_role;
+grant execute on function public.public_prices(), public.admin_set_prices(text, numeric, numeric),
+  public.admin_paypal_sales(text) to anon, authenticated;
+</textarea>
+<h2>2. Fonction « paypal-capture »</h2>
+<p dir="rtl" style="text-align:right">كوبي ولصق فـ Supabase ← Edge Functions ← Deploy a new function ← Via Editor</p>
+<button data-t="fn">📋 Copier le code de la fonction</button><div class="ok" id="ok-fn">✔ Copié</div>
+<textarea id="fn" readonly>// Supabase Edge Function &quot;paypal-capture&quot;
+// Checks the payment with PayPal, then activates the MAC address.
+// Secrets needed: PAYPAL_CLIENT_ID, PAYPAL_SECRET  (optional PAYPAL_ENV=sandbox for tests)
+import { createClient } from &quot;jsr:@supabase/supabase-js@2&quot;;
+
+const PP = Deno.env.get(&quot;PAYPAL_ENV&quot;) === &quot;sandbox&quot;
+  ? &quot;https://api-m.sandbox.paypal.com&quot;
+  : &quot;https://api-m.paypal.com&quot;;
+
+const cors = {
+  &quot;Access-Control-Allow-Origin&quot;: &quot;*&quot;,
+  &quot;Access-Control-Allow-Headers&quot;: &quot;authorization, x-client-info, apikey, content-type&quot;,
+  &quot;Access-Control-Allow-Methods&quot;: &quot;POST, OPTIONS&quot;,
+};
+
+function reply(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...cors, &quot;Content-Type&quot;: &quot;application/json&quot; },
+  });
+}
+
+Deno.serve(async (req) =&gt; {
+  if (req.method === &quot;OPTIONS&quot;) return new Response(&quot;ok&quot;, { headers: cors });
+  try {
+    const { orderID } = await req.json();
+    if (!orderID || typeof orderID !== &quot;string&quot;) throw new Error(&quot;Commande manquante&quot;);
+
+    const id = Deno.env.get(&quot;PAYPAL_CLIENT_ID&quot;) ?? &quot;&quot;;
+    const secret = Deno.env.get(&quot;PAYPAL_SECRET&quot;) ?? &quot;&quot;;
+    const tok = await fetch(`${PP}/v1/oauth2/token`, {
+      method: &quot;POST&quot;,
+      headers: {
+        Authorization: &quot;Basic &quot; + btoa(`${id}:${secret}`),
+        &quot;Content-Type&quot;: &quot;application/x-www-form-urlencoded&quot;,
+      },
+      body: &quot;grant_type=client_credentials&quot;,
+    }).then((r) =&gt; r.json());
+    if (!tok.access_token) throw new Error(&quot;Connexion à PayPal impossible&quot;);
+    const auth = { Authorization: `Bearer ${tok.access_token}`, &quot;Content-Type&quot;: &quot;application/json&quot; };
+
+    let order = await fetch(`${PP}/v2/checkout/orders/${encodeURIComponent(orderID)}/capture`, {
+      method: &quot;POST&quot;,
+      headers: auth,
+    }).then((r) =&gt; r.json());
+    if (order?.details?.[0]?.issue === &quot;ORDER_ALREADY_CAPTURED&quot;) {
+      order = await fetch(`${PP}/v2/checkout/orders/${encodeURIComponent(orderID)}`, { headers: auth })
+        .then((r) =&gt; r.json());
+    }
+    if (order.status !== &quot;COMPLETED&quot;) throw new Error(&quot;Paiement non terminé&quot;);
+
+    const pu = order.purchase_units?.[0] ?? {};
+    const cap = pu.payments?.captures?.[0];
+    if (!cap || cap.status !== &quot;COMPLETED&quot;) throw new Error(&quot;Paiement non confirmé par PayPal&quot;);
+    if (cap.amount?.currency_code !== &quot;USD&quot;) throw new Error(&quot;Devise invalide&quot;);
+
+    const [app, mac, plan] = String(pu.custom_id ?? cap.custom_id ?? &quot;&quot;).split(&quot;|&quot;);
+    const sb = createClient(Deno.env.get(&quot;SUPABASE_URL&quot;)!, Deno.env.get(&quot;SUPABASE_SERVICE_ROLE_KEY&quot;)!);
+    const { data, error } = await sb.rpc(&quot;paypal_activate&quot;, {
+      p_order: orderID,
+      p_app: app,
+      p_mac: mac,
+      p_plan: plan,
+      p_amount: Number(cap.amount.value),
+    });
+    if (error) throw new Error(error.message);
+    return reply({ ok: true, sub: data });
+  } catch (e) {
+    return reply({ ok: false, error: String((e as Error)?.message ?? e) }, 400);
+  }
+});
+</textarea>
+<script>
+document.querySelectorAll('button[data-t]').forEach(b => b.onclick = async () => {
+  const t = document.getElementById(b.dataset.t);
+  try { await navigator.clipboard.writeText(t.value); }
+  catch (e) { t.focus(); t.select(); document.execCommand('copy'); }
+  document.getElementById('ok-' + b.dataset.t).style.display = 'block';
+});
+</script></body></html>
