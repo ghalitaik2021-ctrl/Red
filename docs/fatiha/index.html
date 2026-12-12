@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="es" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Traducción Fatiha</title>
+<style>
+:root{--bg:#3d0d20;--card:#ffffff;--soft:#fbf3f0;--ink:#2a1019;--mute:#7a5b63;--acc:#e8b7a0;--gold2:#f3cdb9;--rec:#d6336c;--line:#ecd9d2}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:var(--soft);color:var(--ink);font:17px/1.5 "Segoe UI",Roboto,Tahoma,system-ui,sans-serif;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+button,select,input{font:inherit;color:inherit}
+header{background:var(--bg);color:#fff;display:flex;align-items:center;justify-content:space-between;padding:12px 16px}
+header h1{margin:0;font-size:19px;letter-spacing:.08em;color:var(--gold2);font-weight:600;line-height:1.1}
+.brand{display:flex;align-items:center;gap:10px}.brand img{width:48px;height:48px;border-radius:50%;background:#fff}
+.brand small{display:block;font-size:11px;letter-spacing:.2em;color:#d9b3a6}
+.hbtn{display:flex;gap:8px}header{border-bottom:1px solid #e8b7a055}
+header button{background:transparent;border:1px solid #e8b7a099;color:var(--gold2);min-width:44px;border-radius:10px;height:40px;padding:0 12px;cursor:pointer}
+.top{background:var(--bg);color:#fff;padding:8px 16px 22px;display:flex;flex-direction:column;align-items:center;gap:10px}
+.langs{font-size:15px;color:#ecc6b6}
+#orb{width:150px;height:150px;border-radius:50%;border:2px solid #e8b7a088;background:#ffffff12;color:#fff;font-size:19px;font-weight:700;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;transition:transform .1s}
+#orb svg{width:44px;height:44px}
+#orb.listen{background:linear-gradient(145deg,#f0c5b0,#c98c72);color:#1d1a16;border-color:#e7c77a}
+#orb.talk{background:var(--rec);animation:p 1s infinite}
+#orb.work{background:#6b2a40}
+#orb.speak{background:#2f3b4f}
+@keyframes p{50%{box-shadow:0 0 0 14px #e5483b44}}
+#meter{width:150px;height:6px;border-radius:3px;background:#ffffff22;overflow:hidden}
+#meter i{display:block;height:100%;width:0;background:var(--acc)}
+#msg{font-size:14px;color:#ffd98a;text-align:center;min-height:20px;margin:0}
+main{flex:1;overflow:auto;padding:14px;display:flex;flex-direction:column;gap:10px}
+.b{max-width:88%;background:var(--card);border-radius:16px;padding:10px 14px;box-shadow:0 1px 2px #0002}
+.b.me{align-self:flex-end;border-top-right-radius:4px}
+.b.him{align-self:flex-start;background:#f8e3dc;border-top-left-radius:4px}
+.b .tr{font-size:22px;font-weight:700;line-height:1.35}
+.b .src{font-size:14px;color:var(--mute);margin-top:4px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:6px}.acts button{border:1px solid var(--line)!important;border-radius:16px;padding:6px 10px!important;background:#fff!important}
+.b button{border:0;background:transparent;color:var(--bg);font-size:14px;cursor:pointer;padding:6px 0 0}
+.empty{color:var(--mute);text-align:center;margin:auto;font-size:16px}
+form.type{display:flex;gap:8px;padding:10px 14px;background:var(--card);border-top:1px solid var(--line)}
+form.type input{flex:1;height:46px;border:1px solid var(--line);border-radius:12px;padding:0 12px;font-size:16px}
+form.type button{height:46px;border:0;border-radius:12px;padding:0 16px;background:var(--acc);font-weight:700;cursor:pointer}
+dialog{border:0;border-radius:18px;padding:0;width:min(520px,94vw);max-height:92vh}
+dialog form{padding:18px;display:flex;flex-direction:column;gap:12px}
+dialog h2{margin:0;font-size:20px}
+dialog label{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:15px}
+dialog input,dialog select{height:46px;border:1px solid var(--line);border-radius:10px;padding:0 10px;font-size:16px;font-weight:400}
+dialog .row{display:flex;gap:10px}
+dialog .row>*{flex:1}
+dialog .btn{height:48px;border:0;border-radius:12px;font-weight:700;cursor:pointer}
+dialog .ok{background:var(--bg);color:#fff}
+dialog .sec{background:var(--soft)}
+.help{background:var(--soft);border-radius:12px;padding:10px 14px;font-size:14px}
+.help ol{margin:6px 0;padding-inline-start:20px}
+#keyState{font-size:14px;min-height:20px}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<header><div class="brand"><img src="logo.png" alt="Fatiha"><div><small data-i="sub">TRADUCCIÓN</small><h1>FATIHA</h1></div></div><div class="hbtn"><button id="uiTog" type="button">EN</button><button id="gear" aria-label="Ajustes">⚙</button></div></header>
+<div class="top">
+  <div class="langs" id="langs"></div>
+  <button id="orb" aria-label="Iniciar"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 15a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v7a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.9V22h2v-3.1a7 7 0 0 0 6-6.9h-2Z"/></svg><span id="orbTxt" data-i="start"></span></button>
+  <div style="display:flex;align-items:center;gap:10px"><div id="meter"><i id="lvl"></i></div><button id="pause" type="button" style="height:36px;border-radius:18px;border:1px solid #ffffff66;background:transparent;color:#fff;padding:0 12px;font-size:14px">⏸</button></div>
+  <p id="msg"></p>
+  <div id="dbg" dir="ltr" style="font-size:12px;color:#cfe1dc;text-align:center"></div>
+  <button id="play" type="button" style="display:none;height:34px;border-radius:17px;border:1px solid #ffffff66;background:transparent;color:#fff;padding:0 12px;font-size:14px"><span data-i="playLast"></span></button>
+</div>
+<main id="log"><p class="empty" id="empty" data-i="empty"></p></main>
+<form class="type" id="typeForm"><input id="typeIn" data-ph="typePh"><button data-i="typeBtn"></button></form>
+
+<dialog id="dlg"><form method="dialog" id="setForm">
+  <h2 data-i="set"></h2>
+  <label><span data-i="keyLbl"></span><input id="key" autocomplete="off" spellcheck="false" placeholder="AIza…" dir="ltr"></label>
+  <div id="keyState"></div>
+  <div class="help"><b data-i="howKey"></b><ol>
+    <li><span data-i="k1"></span> <b>aistudio.google.com/apikey</b></li>
+    <li data-i="k2"></li>
+    <li><span data-i="k3"></span> <b>Create API key</b></li>
+    <li data-i="k4"></li></ol></div>
+  <label><span data-i="uiLbl"></span><select id="ui"><option value="es">Español</option><option value="en">English</option></select></label>
+  <label><span data-i="modeLbl"></span><select id="mode"><option value="live" data-i="live"></option><option value="classic" data-i="classic"></option></select></label>
+  <label><span data-i="sensLbl"></span><input id="sens" type="range" min="1" max="10" step="1"></label>
+  <label><span data-i="modelLbl"></span><input id="model" dir="ltr" spellcheck="false"></label>
+  <div class="row"><button type="button" class="btn sec" id="test" data-i="test"></button><button class="btn ok" id="saveBtn" data-i="save"></button></div>
+</form></dialog>
+
+
+<script>
+{
+const L={
+  dar:{name:'Darija',en:'Moroccan Darija',tts:'ar-MA',alt:'ar',dir:'rtl'},
+  fr:{name:'Français',en:'French',tts:'fr-FR',alt:'fr',dir:'ltr'},
+  es:{name:'Español',en:'Spanish',tts:'es-ES',alt:'es',dir:'ltr'},
+  en:{name:'English',en:'English',tts:'en-US',alt:'en',dir:'ltr'}
+};
+const DEF_MODELS=['gemini-3.1-flash-lite','gemini-flash-lite-latest','gemini-2.5-flash-lite','gemini-flash-latest'];
+const TX={"mkVoice":{"es":"Preparando el audio…","en":"Preparing the audio…"},"waText":{"es":"💬 WhatsApp texto","en":"💬 WhatsApp text"},"waVoice":{"es":"🎤 WhatsApp voz","en":"🎤 WhatsApp voice"},"gotShared":{"es":"Mensaje recibido, traduciendo…","en":"Message received, translating…"},"set": {"es": "Ajustes", "en": "Settings"}, "start": {"es": "Iniciar", "en": "Start"}, "playLast": {"es": "🔁 Escuchar última grabación", "en": "🔁 Play last recording"}, "empty": {"es": "Ponga el teléfono entre ustedes. Cada uno habla en su idioma: la app escucha sola, traduce y dice la traducción en voz alta. Darija, francés o inglés → español. Español → darija. Si no capta la voz, pulse el círculo, hable y vuelva a pulsar al terminar.", "en": "Put the phone between you. Each person speaks their own language: the app listens by itself, translates and speaks the translation aloud. Darija, French or English → Spanish. Spanish → Darija. If it does not pick up your voice, tap the circle, speak, and tap again when you finish."}, "typePh": {"es": "O escriba aquí (cualquier idioma)…", "en": "Or type here (any language)…"}, "typeBtn": {"es": "Traducir", "en": "Translate"}, "keyLbl": {"es": "Clave de Gemini (API key)", "en": "Gemini key (API key)"}, "howKey": {"es": "Cómo obtener la clave (gratis):", "en": "How to get the key (free):"}, "k1": {"es": "Abra", "en": "Open"}, "k2": {"es": "Entre con su cuenta de Gmail", "en": "Sign in with your Gmail account"}, "k3": {"es": "Pulse", "en": "Tap"}, "k4": {"es": "Copie la clave (empieza por AIza) y péguela aquí", "en": "Copy the key (it starts with AIza) and paste it here"}, "modeLbl": {"es": "Modo", "en": "Mode"}, "live": {"es": "⚡ Directo (Live) - más rápido", "en": "⚡ Live - fastest"}, "classic": {"es": "Normal", "en": "Normal"}, "sensLbl": {"es": "Sensibilidad del micrófono (bájela si hay ruido)", "en": "Microphone sensitivity (lower it if it is noisy)"}, "modelLbl": {"es": "Modelo (dejar vacío)", "en": "Model (leave empty)"}, "uiLbl": {"es": "Idioma de la app", "en": "App language"}, "test": {"es": "Probar la clave", "en": "Test the key"}, "save": {"es": "Guardar", "en": "Save"}, "testing": {"es": "Probando…", "en": "Testing…"}, "keyOk": {"es": "✅ La clave funciona", "en": "✅ The key works"}, "noKey": {"es": "Falta la clave en Ajustes", "en": "The key is missing in Settings"}, "noModel": {"es": "El modelo no existe: ", "en": "Model not found: "}, "badKey": {"es": "La clave no es correcta", "en": "The key is not valid"}, "rate": {"es": "Demasiadas peticiones, espere un minuto", "en": "Too many requests, wait a minute"}, "err": {"es": "Error ", "en": "Error "}, "badResp": {"es": "Respuesta no válida", "en": "Invalid response"}, "noModels": {"es": "No hay ningún modelo disponible", "en": "No model available"}, "noVoice": {"es": "No se pudo leer en voz alta: instale la voz de ", "en": "Could not speak: install the voice for "}, "again": {"es": "🔊 Repetir", "en": "🔊 Repeat"}, "notUnd": {"es": "No se entendió bien, hable otra vez un poco más alto", "en": "Not understood, please speak again a bit louder"}, "waitMic": {"es": "Esperando el micrófono…", "en": "Waiting for the microphone…"}, "stopped": {"es": "En pausa · pulse para seguir", "en": "Paused · tap to resume"}, "speaking": {"es": "Hablando…", "en": "Speaking…"}, "tapEnd": {"es": "Pulse al terminar", "en": "Tap when you finish"}, "listening": {"es": "Escuchando…", "en": "Listening…"}, "translating": {"es": "Traduciendo…", "en": "Translating…"}, "connecting": {"es": "Conectando…", "en": "Connecting…"}, "talkNow": {"es": "Hable ahora", "en": "Speak now"}, "pause": {"es": "⏸ Pausa", "en": "⏸ Pause"}, "resume": {"es": "▶ Seguir", "en": "▶ Resume"}, "noMicDev": {"es": "No hay micrófono en este dispositivo", "en": "No microphone on this device"}, "perm": {"es": "Esperando permiso…", "en": "Waiting for permission…"}, "micDenied": {"es": "El micrófono no funciona: vaya a Ajustes del teléfono → Aplicaciones → Traducción Fatiha → Permisos → Micrófono → Permitir, y vuelva a abrir la app.", "en": "The microphone does not work: go to phone Settings → Apps → Traducción Fatiha → Permissions → Microphone → Allow, then reopen the app."}, "tapScreen": {"es": "Toque la pantalla una vez para activar el micrófono", "en": "Tap the screen once to start the microphone"}, "noAudio": {"es": "El micrófono no recibe sonido. Cierre la app y ábrala de nuevo.", "en": "The microphone gets no sound. Close the app and open it again."}, "liveFail": {"es": "El modo directo no funcionó, se usa el modo normal", "en": "Live mode failed, using normal mode"}, "langs": {"es": "Darija · Français · English  ⇄  Español", "en": "Darija · Français · English  ⇄  Español"}};
+const $=id=>document.getElementById(id);
+const T=k=>{const e=TX[k];return e?(e[cfg.ui]||e.es):k};
+function applyUi(){document.documentElement.lang=cfg.ui;
+  for(const el of document.querySelectorAll('[data-i]'))if(TX[el.dataset.i])el.textContent=T(el.dataset.i);
+  for(const el of document.querySelectorAll('[data-ph]'))el.placeholder=T(el.dataset.ph);
+  $('uiTog').textContent=cfg.ui==='es'?'EN':'ES';if(typeof setState==='function')try{setState()}catch(e){}}
+const cfg={key:'',my:'dar',his:'es',sens:5,model:'',mode:'live',ui:'es'};
+try{Object.assign(cfg,JSON.parse(localStorage.getItem('fth')||'{}'))}catch(e){}
+const saveCfg=()=>{try{localStorage.setItem('fth',JSON.stringify(cfg))}catch(e){}};
+cfg.my='dar';cfg.his='es';
+/* self-update: always load the newest version */
+const APP_V=1;
+async function checkUpdate(){try{
+  const r=await fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'});const t=await r.text();
+  const m=/const APP_V=(\d+);/.exec(t);if(m&&+m[1]>APP_V&&!on)location.replace(location.pathname+'?v='+m[1]);
+}catch(e){}}
+setTimeout(checkUpdate,1500);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
+const showLangs=()=>{$('langs').textContent=T('langs')};
+if(cfg.ui!=='en')cfg.ui='es';applyUi();
+$('uiTog').onclick=()=>{cfg.ui=cfg.ui==='es'?'en':'es';saveCfg();applyUi()};
+showLangs();
+
+/* ---------- settings ---------- */
+const dlg=$('dlg');
+function openSet(){$('key').value=cfg.key;$('sens').value=cfg.sens;$('model').value=cfg.model;$('mode').value=cfg.mode||'live';$('ui').value=cfg.ui;$('model').placeholder=DEF_MODELS[0];$('keyState').textContent='';dlg.showModal()}
+$('gear').onclick=openSet;
+function readSet(){cfg.key=$('key').value.trim();cfg.sens=+$('sens').value;cfg.ui=$('ui').value;cfg.model=$('model').value.trim();const nm=$('mode').value;if(nm!==cfg.mode){cfg.mode=nm;liveFail=0;if(typeof stopMic==='function'&&on){stopMic();setTimeout(startMic,300)}}saveCfg();showLangs();applyUi()}
+$('saveBtn').onclick=()=>{readSet()};
+$('test').onclick=async()=>{readSet();$('keyState').textContent=T('testing');
+  try{const r=await gemini([{text:'Reply with JSON {"ok":true}'}]);$('keyState').textContent=T('keyOk')}
+  catch(e){$('keyState').textContent='❌ '+e.message}};
+if(!cfg.key)setTimeout(openSet,300);
+else setTimeout(()=>startMic(),600);
+dlg.addEventListener('close',()=>{if(cfg.key&&!on)startMic()});
+
+/* ---------- Gemini ---------- */
+let goodModel='',lastMs=0;const noThink={};
+async function gemini(parts){
+  if(!cfg.key)throw new Error(T('noKey'));
+  const list=goodModel?[goodModel]:(cfg.model?[cfg.model,...DEF_MODELS]:DEF_MODELS);
+  let last;
+  for(const m of list){
+    const gc={responseMimeType:'application/json',temperature:0.2};
+    if(!noThink[m]){
+      if(/gemini-2\.5/.test(m))gc.thinkingConfig={thinkingBudget:0};
+      else gc.thinkingConfig={thinkingLevel:'minimal'};
+    }
+    const t0=Date.now();
+    const res=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+encodeURIComponent(m)+':generateContent',{
+      method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':cfg.key},
+      body:JSON.stringify({contents:[{role:'user',parts}],generationConfig:gc})});
+    if(res.status===404){last=new Error(T('noModel')+m);continue}
+    if(res.status===400&&gc.thinkingConfig){let t='';try{t=(await res.clone().json()).error.message}catch(e){}
+      if(/think/i.test(t)){noThink[m]=true;return gemini(parts)}}
+    if(!res.ok){let t='';try{t=(await res.json()).error.message}catch(e){}
+      if(res.status===400&&/API key/i.test(t))throw new Error(T('badKey'));
+      if(res.status===429)throw new Error(T('rate'));
+      last=new Error(T('err')+res.status+' '+t);continue}
+    goodModel=m;lastMs=Date.now()-t0;
+    const j=await res.json();
+    const txt=((j.candidates||[])[0]?.content?.parts||[]).map(p=>p.text||'').join('');
+    try{return JSON.parse(txt.replace(/^```(json)?|```$/g,'').trim())}catch(e){throw new Error(T('badResp'))}
+  }
+  throw last||new Error(T('noModels'));
+}
+function rules(){
+  const A=L[cfg.my],B=L[cfg.his];
+  const dar=' When writing Moroccan Darija, write it the way Moroccans really speak day to day (words like شنو، واش، بغيت، دابا، فين، مزيان), in Arabic script, NOT Modern Standard Arabic.';
+  return 'You are a live interpreter. Detect the language of what was said. '+
+  'If it is Moroccan Darija, Arabic, French or English (or a mix of them), that is speaker "A": translate it into Spanish. '+
+  'If it is Spanish, that is speaker "B": translate it into Moroccan Darija.'+dar+
+  ' Keep the translation natural, spoken and short, same meaning and politeness. Do not add anything. '+
+  'Even if the audio is quiet, short, unclear or has background noise, do your best to understand the words. Use speaker "none" ONLY if there are no spoken words at all. '+
+  'Reply with JSON only: {"speaker":"A"|"B"|"none","heard":"what was said, in its original language","translation":"the translation"}';
+}
+
+/* ---------- speech out ---------- */
+const Cap=window.Capacitor;
+let nativeTTS=null;
+try{
+  const isAndroid=!!window.androidBridge||!!(Cap&&Cap.getPlatform&&Cap.getPlatform()==='android');
+  if(isAndroid&&Cap){
+    if(typeof Cap.nativePromise==='function')nativeTTS={speak:o=>Cap.nativePromise('TextToSpeech','speak',o)};
+    else if(typeof Cap.registerPlugin==='function')nativeTTS=Cap.registerPlugin('TextToSpeech');
+  }
+}catch(e){nativeTTS=null}
+let speaking=false;
+function pickVoice(lang){
+  try{const vs=speechSynthesis.getVoices(),l=L[lang];
+    return vs.find(v=>v.lang===l.tts&&/natural|online/i.test(v.name))||vs.find(v=>v.lang===l.tts)||vs.find(v=>v.lang&&v.lang.toLowerCase().startsWith(l.alt))}catch(e){return null}
+}
+try{speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>{}}catch(e){}
+async function speak(text,lang){
+  speaking=true;setState();
+  try{
+    if(nativeTTS){
+      try{await nativeTTS.speak({text,lang:L[lang].tts,rate:1.0,pitch:1.0,volume:1.0,category:'playback'})}
+      catch(e){await nativeTTS.speak({text,lang:L[lang].alt,rate:1.0,pitch:1.0,volume:1.0,category:'playback'})}
+    }else{
+      await new Promise(res=>{const u=new SpeechSynthesisUtterance(text);u.lang=L[lang].tts;const v=pickVoice(lang);if(v){u.voice=v;u.lang=v.lang}
+        u.onend=u.onerror=res;speechSynthesis.cancel();speechSynthesis.speak(u);setTimeout(res,30000)});
+    }
+  }catch(e){msg(T('noVoice')+L[lang].name)}
+  await new Promise(r=>setTimeout(r,350));
+  speaking=false;resetVad();setState();
+}
+
+/* ---------- conversation log ---------- */
+function addBubble(side,tr,heard,lang){
+  $('empty')?.remove();
+  const d=document.createElement('div');d.className='b '+side;
+  const t=document.createElement('div');t.className='tr';t.textContent=tr;t.dir=L[lang].dir;
+  const s=document.createElement('div');s.className='src';s.textContent=heard;
+  const r=document.createElement('button');r.type='button';r.textContent=T('again');r.onclick=()=>{if(!speaking)queueSpeak(tr,lang)};
+  d.append(t,s,r);addActions(d,tr,lang);$('log').append(d);$('log').scrollTop=1e9;
+}
+const msg=t=>{$('msg').textContent=t||''};
+const NB=window.MNShare||null;
+function addActions(d,tr,lang,pcm){
+  if(!NB)return;const w=document.createElement('div');w.className='acts';
+  const b1=document.createElement('button');b1.type='button';b1.textContent=T('waText');b1.onclick=()=>{try{NB.shareText(tr)}catch(e){}};
+  const b2=document.createElement('button');b2.type='button';b2.textContent=T('waVoice');b2.onclick=()=>shareVoiceMale(tr,lang,b2,pcm);
+  w.append(b1,b2);d.append(w);
+}
+const VOICE='Charon',TTS_MODELS=['gemini-3.1-flash-tts-preview','gemini-2.5-flash-preview-tts'];
+async function geminiTTS(text,lang){
+  const how=lang==='dar'?'Read the following text aloud, completely and word for word, in Moroccan Darija with a natural Moroccan accent:\n':lang==='es'?'Read the following text aloud, completely and word for word, in natural Spanish:\n':'Read the following text aloud, completely and word for word:\n';
+  for(const m of TTS_MODELS){
+    const ac=new AbortController();const tm=setTimeout(()=>ac.abort(),20000);let r;
+    try{r=await fetch('https://generativelanguage.googleapis.com/v1beta/models/'+m+':generateContent',{signal:ac.signal,method:'POST',headers:{'Content-Type':'application/json','x-goog-api-key':cfg.key},
+      body:JSON.stringify({contents:[{parts:[{text:how+text}]}],generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:VOICE}}}}})})}
+    catch(e){clearTimeout(tm);if(e&&e.name==='AbortError')throw e;continue}
+    if(!r.ok){clearTimeout(tm);continue}
+    let j;try{j=await r.json()}catch(e){clearTimeout(tm);throw e}clearTimeout(tm);const ps=((j.candidates||[])[0]?.content?.parts||[]).filter(x=>x.inlineData&&x.inlineData.data);
+    if(!ps.length)continue;
+    let bin='';for(const q of ps)bin+=atob(q.inlineData.data);
+    const n=bin.length>>1;if(n<2400)continue;const pcm=new Int16Array(n);
+    for(let i=0;i<n;i++){let v=bin.charCodeAt(2*i)|(bin.charCodeAt(2*i+1)<<8);if(v>32767)v-=65536;pcm[i]=v}
+    return pcmToWavB64(pcm,rateOf(ps[0].inlineData.mimeType));
+  }
+  throw new Error('tts');
+}
+function pcmToWavB64(pcm,rate){
+  const buf=new ArrayBuffer(44+pcm.length*2),dv=new DataView(buf);const w=(o,s)=>{for(let i=0;i<s.length;i++)dv.setUint8(o+i,s.charCodeAt(i))};
+  w(0,'RIFF');dv.setUint32(4,36+pcm.length*2,true);w(8,'WAVE');w(12,'fmt ');dv.setUint32(16,16,true);dv.setUint16(20,1,true);dv.setUint16(22,1,true);
+  dv.setUint32(24,rate,true);dv.setUint32(28,rate*2,true);dv.setUint16(32,2,true);dv.setUint16(34,16,true);w(36,'data');dv.setUint32(40,pcm.length*2,true);
+  new Int16Array(buf,44).set(pcm);const u8=new Uint8Array(buf);let b='';for(let i=0;i<u8.length;i+=0x8000)b+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));return btoa(b);
+}
+async function shareVoiceMale(tr,lang,btn,pcm){
+  if(btn.disabled)return;btn.disabled=true;const old=btn.textContent;btn.textContent=T('mkVoice');
+  try{
+    if(typeof NB.shareWav!=='function')throw new Error('old');
+    let wav;
+    if(pcm&&pcm.length){let n=0;for(const c of pcm)n+=c.length;const all=new Int16Array(n);let o=0;for(const c of pcm){all.set(c,o);o+=c.length}wav=pcmToWavB64(all,pcm.rate||24000)}
+    else wav=await geminiTTS(tr,lang);
+    NB.shareWav(wav);
+  }catch(e){try{NB.shareVoice(tr,L[lang].tts)}catch(_){}}
+  btn.disabled=false;btn.textContent=old;
+}
+window.mnShared=()=>{if(!NB)return;let raw='';try{raw=NB.takeShared()}catch(e){}if(!raw)return;
+  let o;try{o=JSON.parse(raw)}catch(e){return}
+  msg(T('gotShared'));
+  if(o.kind==='text'&&o.text)jobs.push({text:String(o.text)});
+  else if(o.kind==='audio'&&o.data){let m=String(o.mime||'audio/ogg').toLowerCase();if(/opus|ogg/.test(m))m='audio/ogg';else if(/mpeg|mp3/.test(m))m='audio/mp3';else if(/mp4|m4a|aac/.test(m))m='audio/aac';else if(/amr/.test(m))m='audio/amr';
+    jobs.push({audio:{data:o.data,mime:m}})}
+  pump()};
+setTimeout(()=>window.mnShared(),1200);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)setTimeout(()=>window.mnShared(),300)});
+const D={peak:0,segs:0,last:'-'};let lastWav='';
+const dbg=()=>{$('dbg').textContent='mic '+(D.peak*1000|0)+' · seg '+D.segs+' · '+D.last};
+$('play').onclick=()=>{if(!lastWav)return;try{const a=new Audio('data:audio/wav;base64,'+lastWav);a.play().catch(()=>{})}catch(e){}};
+
+/* ---------- processing queue ---------- */
+const jobs=[];let working=false;
+async function pump(){
+  if(working)return;working=true;
+  while(jobs.length){
+    const job=jobs.shift();setState();if(job.wav)msg('');
+    try{
+      const parts=job.audio?[{inline_data:{mime_type:job.audio.mime,data:job.audio.data}},{text:rules()}]:job.wav?[{inline_data:{mime_type:'audio/wav',data:job.wav}},{text:rules()}]:[{text:rules()+'\n\nThe text (typed, not audio): """'+job.text+'"""'}];
+      let r=await gemini(parts);
+      if(job.wav){D.last=(lastMs/1000).toFixed(1)+'s '+goodModel.replace('gemini-','')+' · '+String(r&&r.speaker)+': '+String((r&&(r.heard||r.translation))||'').slice(0,40);dbg()}
+      if(r&&Array.isArray(r))r=r[0];
+      const sp=String((r&&r.speaker)||'').trim().toUpperCase();
+      if(!r||!r.translation||(sp==='NONE'&&!String(r.heard||'').trim())){if(job.wav)msg(T('notUnd'));continue}
+      r.speaker=sp==='B'?'B':'A';
+      msg('');
+      const fromA=r.speaker==='A',lang=fromA?cfg.his:cfg.my;
+      addBubble(fromA?'me':'him',String(r.translation),String(r.heard||''),lang);
+      await speak(String(r.translation),lang);
+    }catch(e){msg(e.message);if(job.wav){D.last='err '+e.message.slice(0,60);dbg()}}
+  }
+  working=false;setState();
+}
+function queueSpeak(t,l){jobs.length||working?null:speak(t,l)}
+$('typeForm').onsubmit=e=>{e.preventDefault();const t=$('typeIn').value.trim();if(!t)return;$('typeIn').value='';jobs.push({text:t});pump()};
+
+/* ---------- mic + voice detection ---------- */
+let ctx=null,stream=null,proc=null,on=false,starting=false,ticks=0;
+document.addEventListener('pointerdown',()=>{try{ctx&&ctx.state!=='running'&&ctx.resume()}catch(e){}},true);
+let nf=0.01,segPeak=0,forced=false,endSeg=()=>{},talking=false,buf=[],pre=[],silentMs=0,talkMs=0;
+const resetVad=()=>{segPeak=0;talking=false;buf=[];pre=[];silentMs=0;talkMs=0};
+function setState(){
+  const o=$('orb');o.className='';let t;
+  if(!on)t=starting?T('waitMic'):T('stopped');
+  else if(speaking){o.classList.add('speak');t=T('speaking')}
+  else if(talking){o.classList.add('talk');t=forced?T('tapEnd'):T('listening')}
+  else if(working){o.classList.add('work');t=T('translating')}
+  else if(useLive()&&!(live&&live.ready)){o.classList.add('work');t=T('connecting')}
+  else{o.classList.add('listen');t=useLive()?T('talkNow')+' ⚡':T('talkNow')}
+  $('orbTxt').textContent=t;const pb=$('pause');if(pb)pb.textContent=on?T('pause'):T('resume');
+}
+async function startMic(){
+  if(on||starting)return;
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){msg(T('noMicDev'));return}
+  starting=true;
+  try{ctx=new (window.AudioContext||window.webkitAudioContext)();ctx.resume().catch(()=>{})}catch(e){}
+  $('orbTxt').textContent=T('perm');msg('');
+  try{
+    stream=await Promise.race([
+      navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}}),
+      new Promise((_,rej)=>setTimeout(()=>rej(new Error('timeout')),10000))]);
+  }catch(e){starting=false;try{ctx&&ctx.close()}catch(_){};ctx=null;setState();msg(T('micDenied'));return}
+  starting=false;
+  if(!ctx)ctx=new (window.AudioContext||window.webkitAudioContext)();
+  try{await ctx.resume()}catch(e){}
+  if(ctx.state!=='running')msg(T('tapScreen'));
+  ticks=0;setTimeout(()=>{if(on&&ticks===0)msg(T('noAudio'))},3000);
+  const src=ctx.createMediaStreamSource(stream);
+  proc=ctx.createScriptProcessor(2048,1,1);
+  const sr=ctx.sampleRate,frameMs=2048/sr*1000;
+  proc.onaudioprocess=ev=>{
+    ticks++;if(ticks===2&&[T('tapScreen'),T('noAudio')].includes($('msg').textContent))msg('');
+    const x=new Float32Array(ev.inputBuffer.getChannelData(0));
+    let s=0;for(let i=0;i<x.length;i++)s+=x[i]*x[i];const rms=Math.sqrt(s/x.length);
+    $('lvl').style.width=Math.min(100,rms*600)+'%';
+    if(rms>D.peak){D.peak=rms;if(ticks%5===0)dbg()}if(ticks%50===0){D.peak=rms;dbg()}
+    if(speaking||!on)return;
+    if(useLive()){if(live&&live.ready&&live.ws.readyState===1)liveSend(x,sr);return}
+    const k=3.6-cfg.sens*0.2; /* sens 1..10 -> 3.4..1.6 */
+    const startT=Math.max(0.008,nf*k),stopT=Math.max(0.005,nf*k*0.7);
+    if(!talking){
+      nf=rms<nf?nf*0.7+rms*0.3:nf*0.995+Math.min(rms,0.05)*0.005;
+      pre.push(x);if(pre.length>6)pre.shift();
+      if(rms>startT){talkMs+=frameMs;buf.push(x);if(talkMs>120){talking=true;buf=pre.concat(buf);pre=[];silentMs=0;setState()}}
+      else{talkMs=0;buf=[]}
+    }else{
+      buf.push(x);talkMs+=frameMs;
+      segPeak=Math.max(segPeak*0.997,rms);
+      const quiet=Math.max(stopT,segPeak*0.22);
+      if(rms<quiet)silentMs+=frameMs;else silentMs=Math.max(0,silentMs-frameMs*2);
+      if((!forced&&silentMs>700&&talkMs>700)||talkMs>12000)endSeg();
+    }
+  };
+  endSeg=()=>{const chunk=buf,wasF=forced;forced=false;resetVad();setState();
+    if(chunk.length*frameMs>(wasF?300:800)){const w=toWav(chunk,sr);lastWav=w;$('play').style.display='';D.segs++;D.last='sent '+(chunk.length*frameMs/1000).toFixed(1)+'s';dbg();jobs.push({wav:w});pump()}};
+  src.connect(proc);proc.connect(ctx.destination);
+  on=true;resetVad();setState();msg('');
+  if(useLive())liveConnect();
+}
+function stopMic(){on=false;liveClose();try{proc&&proc.disconnect()}catch(e){};try{stream&&stream.getTracks().forEach(t=>t.stop())}catch(e){};try{ctx&&ctx.close()}catch(e){};ctx=proc=stream=null;resetVad();$('lvl').style.width='0';setState()}
+$('orb').onclick=()=>{if(!cfg.key){openSet();return}
+  if(!on){startMic();return}
+  if(speaking)return;
+  if(talking){endSeg();return}
+  forced=true;talking=true;buf=pre.slice();pre=[];silentMs=0;talkMs=0;setState()};
+$('pause').onclick=()=>{on?stopMic():startMic()};
+
+/* ---------- Gemini Live: instant mode ---------- */
+const LIVE_MODELS=['gemini-3.1-flash-live-preview','gemini-2.5-flash-native-audio-preview-12-2025'];
+let live=null,liveFail=0,liveMi=0,playT=0,srcs=[],playEndTimer=0;
+const useLive=()=>cfg.mode!=='classic'&&liveFail<LIVE_MODELS.length*2;
+function liveRules(){const A=L[cfg.my],B=L[cfg.his];
+  return 'You are a simultaneous interpreter, and nothing else. Each time someone finishes a sentence, detect its language: '+
+  'if it is Moroccan Darija, Arabic, French or English, say ONLY its translation in Spanish. '+
+  'If it is Spanish, say ONLY its translation in Moroccan Darija, the way Moroccans really speak day to day, not Modern Standard Arabic. '+
+  'Never answer questions yourself, never greet, never comment, never explain, never add anything. Translate in the first person exactly what the speaker said. If you only hear noise, stay silent.'}
+function liveConnect(){
+  if(!cfg.key||!useLive()||live)return;
+  const model=LIVE_MODELS[liveMi%LIVE_MODELS.length];
+  let ws;try{ws=new WebSocket('wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key='+encodeURIComponent(cfg.key))}catch(e){liveFail=99;setState();return}
+  const me={ws,ready:false,model,inT:'',outT:'',bub:null,pcm:[]};live=me;setState();
+  ws.onopen=()=>ws.send(JSON.stringify({setup:{model:'models/'+model,generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:VOICE}}}},
+    systemInstruction:{parts:[{text:liveRules()}]},inputAudioTranscription:{},outputAudioTranscription:{}}}));
+  ws.onmessage=async ev=>{let d=ev.data;if(typeof d!=='string'){try{d=await d.text()}catch(e){return}}
+    let m;try{m=JSON.parse(d)}catch(e){return}
+    if(m.setupComplete){me.ready=true;liveFail=0;D.last='LIVE '+model.replace('gemini-','');dbg();msg('');setState();return}
+    const sc=m.serverContent;if(!sc)return;
+    if(sc.interrupted)stopPlay();
+    if(sc.inputTranscription&&sc.inputTranscription.text)me.inT+=sc.inputTranscription.text;
+    if(sc.outputTranscription&&sc.outputTranscription.text){me.outT+=sc.outputTranscription.text;showLive(me)}
+    const parts=(sc.modelTurn&&sc.modelTurn.parts)||[];
+    for(const p of parts){const id=p.inlineData;if(id&&id.data){const rt=rateOf(id.mimeType);playPcm(id.data,rt);try{const bn=atob(id.data),k=bn.length>>1,a=new Int16Array(k);for(let i=0;i<k;i++){let v=bn.charCodeAt(2*i)|(bn.charCodeAt(2*i+1)<<8);if(v>32767)v-=65536;a[i]=v}me.pcm.push(a);me.pcm.rate=rt}catch(e){}}}
+    if(sc.turnComplete){showLive(me);if(me.bub){const o2=me.outT.trim(),ar2=/[\u0600-\u06FF]/.test(o2);addActions(me.bub.d,o2,ar2?cfg.my:cfg.his,me.pcm)}me.inT='';me.outT='';me.bub=null;me.pcm=[]}
+  };
+  ws.onerror=()=>{};
+  ws.onclose=ev=>{const was=me.ready;if(live===me)live=null;
+    if(!was){liveFail++;liveMi++;D.last='live '+ev.code+' '+String(ev.reason||'').slice(0,70);dbg();
+      if(!useLive())msg(T('liveFail'))}
+    setState();
+    if(on&&useLive())setTimeout(()=>{if(on&&!live)liveConnect()},was?300:1000)};
+}
+function liveClose(){if(live){const w=live.ws;live=null;try{w.close()}catch(e){}}stopPlay()}
+function liveSend(x,sr){
+  const ratio=sr/16000,len=Math.floor(x.length/ratio),pcm=new Int16Array(len);
+  for(let i=0;i<len;i++){const a=Math.floor(i*ratio),b=Math.max(a+1,Math.floor((i+1)*ratio));let s=0;for(let j=a;j<b;j++)s+=x[j];const v=Math.max(-1,Math.min(1,s/(b-a)));pcm[i]=v<0?v*32768:v*32767}
+  const u8=new Uint8Array(pcm.buffer);let bin='';for(let i=0;i<u8.length;i++)bin+=String.fromCharCode(u8[i]);
+  try{live.ws.send(JSON.stringify({realtimeInput:{audio:{data:btoa(bin),mimeType:'audio/pcm;rate=16000'}}}))}catch(e){}
+}
+function rateOf(mt){const m=/rate=(\d+)/.exec(mt||'');return m?+m[1]:24000}
+function playPcm(b64,rate){
+  if(!ctx)return;
+  const bin=atob(b64),n=bin.length>>1;if(!n)return;const f=new Float32Array(n);
+  for(let i=0;i<n;i++){let v=bin.charCodeAt(2*i)|(bin.charCodeAt(2*i+1)<<8);if(v>32767)v-=65536;f[i]=v/32768}
+  const ab=ctx.createBuffer(1,n,rate);ab.getChannelData(0).set(f);
+  const s=ctx.createBufferSource();s.buffer=ab;s.connect(ctx.destination);
+  const t=Math.max(ctx.currentTime+0.04,playT);s.start(t);playT=t+ab.duration;
+  srcs.push(s);s.onended=()=>{srcs=srcs.filter(z=>z!==s)};
+  speaking=true;setState();clearTimeout(playEndTimer);playEndTimer=setTimeout(endPlay,(playT-ctx.currentTime)*1000+300);
+}
+function endPlay(){if(ctx&&playT>ctx.currentTime+0.05){playEndTimer=setTimeout(endPlay,(playT-ctx.currentTime)*1000+300);return}speaking=false;setState()}
+function stopPlay(){clearTimeout(playEndTimer);for(const s of srcs){try{s.stop()}catch(e){}}srcs=[];playT=0;if(speaking){speaking=false;setState()}}
+function showLive(me){
+  const out=me.outT.trim();if(!out)return;
+  const ar=/[؀-ۿ]/.test(out),lang=ar?cfg.my:cfg.his;
+  if(!me.bub){$('empty')?.remove();const d=document.createElement('div');d.className='b '+(ar?'him':'me');
+    const t=document.createElement('div');t.className='tr';const s2=document.createElement('div');s2.className='src';d.append(t,s2);$('log').append(d);me.bub={d,t,s2}}
+  me.bub.t.textContent=out;me.bub.t.dir=L[lang].dir;me.bub.s2.textContent=ar?me.inT.trim():'';$('log').scrollTop=1e9;
+}
+
+function toWav(chunks,sr){
+  const target=16000,ratio=sr/target;let n=0;for(const c of chunks)n+=c.length;
+  const all=new Float32Array(n);let o=0;for(const c of chunks){all.set(c,o);o+=c.length}
+  const len=Math.floor(n/ratio),pcm=new Int16Array(len);
+  for(let i=0;i<len;i++){const a=Math.floor(i*ratio),b=Math.min(n,Math.floor((i+1)*ratio));let s=0;for(let j=a;j<b;j++)s+=all[j];const v=Math.max(-1,Math.min(1,s/Math.max(1,b-a)));pcm[i]=v<0?v*0x8000:v*0x7fff}
+  const buf=new ArrayBuffer(44+pcm.length*2),dv=new DataView(buf);
+  const w=(p,s)=>{for(let i=0;i<s.length;i++)dv.setUint8(p+i,s.charCodeAt(i))};
+  w(0,'RIFF');dv.setUint32(4,36+pcm.length*2,true);w(8,'WAVE');w(12,'fmt ');dv.setUint32(16,16,true);dv.setUint16(20,1,true);dv.setUint16(22,1,true);
+  dv.setUint32(24,target,true);dv.setUint32(28,target*2,true);dv.setUint16(32,2,true);dv.setUint16(34,16,true);w(36,'data');dv.setUint32(40,pcm.length*2,true);
+  new Int16Array(buf,44).set(pcm);
+  const u8=new Uint8Array(buf);let bin='';for(let i=0;i<u8.length;i+=0x8000)bin+=String.fromCharCode.apply(null,u8.subarray(i,i+0x8000));
+  return btoa(bin);
+}
+}
+</script>
+</body>
+</html>
