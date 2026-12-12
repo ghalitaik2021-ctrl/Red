@@ -3,20 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ZTIPTV – Gérer ma playlist</title>
-<link rel="icon" href="icon.png">
+<title>Smart ZTR – Gérer ma liste</title>
+<link rel="icon" href="smartztr.png">
 <style>
   :root {
-    --bg: #0b1220; --panel: #131c2e; --line: #24314d; --text: #e8eefc;
-    --muted: #93a1c0; --cyan: #00b4d8; --violet: #7b2ff7; --red: #ff5c7a; --green: #2ee59d;
+    --bg: #061821; --panel: #0f2c38; --line: #1f4b5c; --text: #e8eefc;
+    --muted: #8faebb; --cyan: #FFB627; --violet: #F28A00; --red: #ff5c7a; --green: #2ee59d;
   }
   * { box-sizing: border-box; }
   body {
     margin: 0; min-height: 100vh; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     color: var(--text); background: var(--bg);
     background-image:
-      radial-gradient(900px 500px at 10% -10%, rgba(0,180,216,.25), transparent 60%),
-      radial-gradient(800px 500px at 110% 10%, rgba(123,47,247,.28), transparent 60%),
+      radial-gradient(900px 500px at 10% -10%, rgba(255,182,39,.25), transparent 60%),
+      radial-gradient(800px 500px at 110% 10%, rgba(13,52,67,.9), transparent 60%),
       radial-gradient(700px 400px at 50% 120%, rgba(255,92,122,.18), transparent 60%);
   }
   header { display: flex; align-items: center; gap: 14px; padding: 22px 24px; max-width: 980px; margin: 0 auto; }
@@ -31,10 +31,10 @@
   .card h2 { margin: 0 0 18px; font-size: 20px; }
   label { display: block; font-size: 14px; color: var(--muted); margin: 14px 0 6px; }
   input { width: 100%; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--line); background: #0d1526; color: var(--text); font-size: 17px; outline: none; }
-  input:focus { border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(0,180,216,.2); }
+  input:focus { border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(255,182,39,.2); }
   input.mono { font-family: ui-monospace, Menlo, Consolas, monospace; letter-spacing: 1.5px; text-transform: uppercase; }
   button { cursor: pointer; border: 0; border-radius: 12px; padding: 14px 18px; font-size: 16px; font-weight: 700; color: white; }
-  .primary { width: 100%; margin-top: 20px; background: linear-gradient(90deg, var(--cyan), var(--violet)); }
+  .primary { width: 100%; margin-top: 20px; background: linear-gradient(90deg, var(--cyan), var(--violet)); color: #1c1400; }
   .primary:disabled { opacity: .6; cursor: wait; }
   .ghost { background: transparent; color: var(--muted); border: 1px solid var(--line); padding: 10px 14px; font-size: 14px; }
   .danger { background: rgba(255,92,122,.15); color: var(--red); padding: 10px 14px; font-size: 14px; }
@@ -56,13 +56,13 @@
   footer { text-align: center; color: var(--muted); font-size: 13px; padding: 20px; }
   .hidden { display: none !important; }
   .row-btns { display: flex; gap: 8px; }
-  .edit { background: rgba(0,180,216,.15); color: var(--cyan); padding: 10px 14px; font-size: 14px; }
+  .edit { background: rgba(255,182,39,.15); color: var(--cyan); padding: 10px 14px; font-size: 14px; }
 </style>
 </head>
 <body>
 <header>
-  <img src="icon.png" alt="">
-  <div class="logo">ZTIPTV</div>
+  <img src="smartztr.png" alt="">
+  <div class="logo">SMART ZTR</div>
 </header>
 
 <main>
@@ -128,13 +128,13 @@
   </div>
 
   <section class="steps">
-    <div class="step"><b>1</b><p>Ouvrez l'application <strong>ZTIPTV</strong> : votre adresse MAC et votre Device Key s'affichent.</p></div>
+    <div class="step"><b>1</b><p>Ouvrez l'application <strong>Smart ZTR</strong> : votre adresse MAC et votre Device Key s'affichent.</p></div>
     <div class="step"><b>2</b><p>Entrez-les ici, ajoutez le lien M3U de votre abonnement et protégez-le avec un code PIN.</p></div>
     <div class="step"><b>3</b><p>Dans l'application, appuyez sur <strong>Actualiser</strong> : vos chaînes apparaissent.</p></div>
   </section>
 </main>
 
-<footer>ZTIPTV est un lecteur multimédia et ne fournit aucun contenu.</footer>
+<footer>Smart ZTR est un lecteur multimédia et ne fournit aucun contenu.</footer>
 
 <script>
 const SUPABASE_URL = 'https://jydjaztpyieaaunzmftk.supabase.co';
