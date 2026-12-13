@@ -104,6 +104,7 @@ function loadPaypal(){
   if(q.get('id'))$('dev').value=q.get('id');
   try{const p=await rpc('public_misqal_prices');if(p){prices={month:Number(p.month),year:Number(p.year)}}}catch(_){}
   $('pMonth').textContent=prices.month+' $';$('pYear').textContent=prices.year+' $';
+  for(const [id,v] of [['pMonth',prices.month],['pYear',prices.year]]){const sm=document.createElement('small');sm.style.cssText='display:block;font-size:13px;color:#6b6459;font-weight:400';sm.textContent='≈ '+Math.round(v*10)+' MAD';$(id).after(sm)}
   if(norm($('dev').value))check();
   loadPaypal();
 })();
