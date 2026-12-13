@@ -290,7 +290,7 @@ async function enter() {
     <div class="rs">
       <div class="rs-top">
         <div><div class="rs-name">${esc(r.username)}</div>
-          <div class="rs-meta">Crédits : <b class="plus">${r.credits}</b> · Activations : <b>${r.activations}</b>${r.note ? ' · ' + esc(r.note) : ''}</div></div>
+          <div class="rs-meta">Crédits : <b class="plus">${r.credits}</b> · Activations : <b>${r.activations}</b>${r.note ? ' · ' + esc(r.note) : ''}${r.parent ? '<br>Sous-revendeur de <b>' + esc(r.parent) + '</b>' : ''}</div></div>
       </div>
       <div class="rs-btns">
         <button class="edit" type="button" data-pw="${i}">🔑 Nouveau mot de passe</button>
