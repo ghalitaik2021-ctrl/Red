@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Misqal Nova · Activar licencia</title>
+<meta name="robots" content="noindex">
+<style>
+:root{--bg:#161412;--gold:#e7c77a;--acc:#c9a24a;--soft:#f6f2ea;--ink:#1d1a16;--mute:#6b6459;--line:#e2d9c6}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--soft);color:var(--ink);font:17px/1.5 "Segoe UI",Roboto,system-ui,sans-serif}
+header{background:var(--bg);color:#fff;padding:18px 16px;display:flex;align-items:center;gap:12px;justify-content:center}
+header img{width:56px;height:56px;border-radius:50%;background:#fff}
+header small{display:block;font-size:11px;letter-spacing:.2em;color:#b9ab8f}
+header h1{margin:0;font-size:22px;letter-spacing:.08em;color:var(--gold)}
+main{max-width:520px;margin:0 auto;padding:18px 16px 40px;display:flex;flex-direction:column;gap:14px}
+.card{background:#fff;border-radius:16px;padding:16px;box-shadow:0 1px 3px #0001}
+label{font-weight:600;font-size:15px;display:block;margin-bottom:6px}
+input{width:100%;height:48px;border:1px solid var(--line);border-radius:12px;padding:0 12px;font:600 17px monospace;letter-spacing:.04em}
+.st{margin-top:8px;font-size:15px;color:var(--mute);min-height:22px}
+.plans{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.plan{border:2px solid var(--line);border-radius:14px;padding:14px;text-align:center;cursor:pointer;background:#fff}
+.plan.sel{border-color:var(--acc);background:#fbf5e6}
+.plan b{display:block;font-size:24px}.plan span{font-size:14px;color:var(--mute)}
+.msg{display:none;border-radius:12px;padding:10px 12px;font-size:15px}.msg.err{display:block;background:#fde8e6;color:#8a1c12}.msg.ok{display:block;background:#e8f6ea;color:#1d5e2a}
+.hidden{display:none}
+.lang{position:absolute;top:14px;right:14px;background:transparent;border:1px solid #c9a24a99;color:var(--gold);border-radius:10px;height:36px;padding:0 10px}
+</style>
+</head>
+<body>
+<header><button class="lang" id="lang" type="button">EN</button><img src="logo.png" alt=""><div><small data-i="sub">ACTIVAR LICENCIA</small><h1>MISQAL NOVA</h1></div></header>
+<main>
+  <div class="card" id="formCard">
+    <label for="dev" data-i="devLbl">Código del teléfono</label>
+    <input id="dev" dir="ltr" autocomplete="off" spellcheck="false" placeholder="A1:B2:C3:D4:E5:F6">
+    <div class="st" id="st"></div>
+  </div>
+  <div class="card" id="planCard">
+    <label data-i="planLbl">Elija su plan</label>
+    <div class="plans">
+      <div class="plan sel" data-plan="month"><b id="pMonth">…</b><span data-i="month">1 mes</span></div>
+      <div class="plan" data-plan="year"><b id="pYear">…</b><span data-i="year">1 año</span></div>
+    </div>
+  </div>
+  <div class="msg" id="msg"></div>
+  <div class="card" id="ppCard"><div id="pp"></div></div>
+  <div class="card hidden" id="doneCard"><h2 style="margin:0 0 6px" data-i="done">¡Licencia activada!</h2><p id="doneTxt" style="margin:0"></p><p style="margin:8px 0 0;color:var(--mute)" data-i="doneHelp">Vuelva a la aplicación: ya puede seguir usándola.</p></div>
+</main>
+<script>
+{
+const SUPABASE_URL='https://jydjaztpyieaaunzmftk.supabase.co';
+const SUPABASE_KEY='sb_publishable_pSz_ApDvvtrY5JbuAPFvlA_ZNjaEkf-';
+const PAYPAL_CLIENT_ID='BAAp8qUNuLUj5lmLUwp4YoUcphZIHjiXgA-Zcl5ElDRzr3Y1YIqXofHMVisw2Db1LKsGnusCxYZpyoXX-M';
+const $=id=>document.getElementById(id);
+const TX={
+ es:{sub:'ACTIVAR LICENCIA',devLbl:'Código del teléfono',planLbl:'Elija su plan',month:'1 mes',year:'1 año',done:'¡Licencia activada!',doneHelp:'Vuelva a la aplicación: ya puede seguir usándola.',
+   bad:'Escriba un código válido (12 caracteres).',trial:'Prueba gratuita hasta el {d}',active:'Licencia activa hasta el {d}',life:'Licencia de por vida',expired:'Licencia caducada',
+   paid:'Pago recibido, activando…',pending:'Pago recibido pero la activación está pendiente: {e}. Guarde su número de pedido de PayPal y contacte con su vendedor.',fail:'El pago ha fallado. Inténtelo de nuevo.',offline:'Sin conexión a Internet.',already:'Este teléfono ya tiene licencia de por vida.'},
+ en:{sub:'ACTIVATE LICENCE',devLbl:'Phone code',planLbl:'Choose your plan',month:'1 month',year:'1 year',done:'Licence activated!',doneHelp:'Go back to the app: you can keep using it now.',
+   bad:'Enter a valid code (12 characters).',trial:'Free trial until {d}',active:'Licence active until {d}',life:'Lifetime licence',expired:'Licence expired',
+   paid:'Payment received, activating…',pending:'Payment received but activation is pending: {e}. Keep your PayPal order number and contact your seller.',fail:'Payment failed. Please try again.',offline:'No Internet connection.',already:'This phone already has a lifetime licence.'}
+};
+const q=new URLSearchParams(location.search);
+let ui=q.get('lang')==='en'?'en':'es',plan='month',prices={month:5,year:40},sub=null;
+const T=k=>TX[ui][k]||k;
+function applyUi(){document.documentElement.lang=ui;for(const el of document.querySelectorAll('[data-i]'))el.textContent=T(el.dataset.i);$('lang').textContent=ui==='es'?'EN':'ES';showSub()}
+$('lang').onclick=()=>{ui=ui==='es'?'en':'es';applyUi()};
+function show(t,k){const m=$('msg');m.textContent=t;m.className='msg '+(k||'err')}
+function hide(){$('msg').className='msg'}
+const norm=v=>{const h=(v||'').replace(/[^0-9a-fA-F]/g,'').toUpperCase();return h.length===12?h.match(/../g).join(':'):null};
+const fmtD=s=>new Date(s).toLocaleDateString(ui==='en'?'en-GB':'es-ES',{day:'2-digit',month:'2-digit',year:'numeric'});
+async function rpc(fn,body){
+  let r;try{r=await fetch(SUPABASE_URL+'/rest/v1/rpc/'+fn,{method:'POST',headers:{'apikey':SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify(body||{})})}catch(e){throw new Error(T('offline'))}
+  const t=await r.text();if(!r.ok){let m='Error '+r.status;try{m=JSON.parse(t).message||m}catch(_){}throw new Error(m)}return t?JSON.parse(t):null}
+function showSub(){const s=sub,el=$('st');if(!s){el.textContent='';return}
+  el.textContent=s.status==='trial'?T('trial').replace('{d}',fmtD(s.trial_ends)):s.status==='active'?(s.lifetime?T('life'):T('active').replace('{d}',fmtD(s.expires_at))):T('expired')}
+async function check(){const d=norm($('dev').value);if(!d){$('st').textContent=T('bad');return null}
+  $('dev').value=d;try{sub=await rpc('app_status',{p_app:'misqal',p_mac:d});showSub()}catch(e){$('st').textContent=e.message}return d}
+$('dev').addEventListener('change',check);
+document.querySelectorAll('.plan').forEach(p=>p.onclick=()=>{document.querySelectorAll('.plan').forEach(x=>x.classList.remove('sel'));p.classList.add('sel');plan=p.dataset.plan});
+const fmt=v=>(Math.round(v*100)/100).toFixed(2);
+function loadPaypal(){
+  const s=document.createElement('script');
+  s.src='https://www.paypal.com/sdk/js?client-id='+PAYPAL_CLIENT_ID+'&currency=USD&intent=capture&locale='+(ui==='en'?'en_US':'es_ES');
+  s.onload=()=>paypal.Buttons({
+    style:{layout:'vertical',shape:'pill',label:'pay'},
+    onClick:async(data,actions)=>{hide();const d=await check();if(!d){show(T('bad'));return actions.reject()}
+      if(sub&&sub.lifetime){show(T('already'));return actions.reject()}return actions.resolve()},
+    createOrder:(data,actions)=>{const d=norm($('dev').value);return actions.order.create({intent:'CAPTURE',
+      purchase_units:[{amount:{currency_code:'USD',value:fmt(prices[plan])},description:'Misqal Nova – '+(plan==='year'?'1 year':'1 month')+' – '+d,custom_id:'misqal|'+d+'|'+plan}],
+      application_context:{shipping_preference:'NO_SHIPPING',brand_name:'Misqal Nova'}})},
+    onApprove:async(data)=>{show(T('paid'),'ok');
+      try{const r=await fetch(SUPABASE_URL+'/functions/v1/paypal-capture',{method:'POST',headers:{'apikey':SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify({orderID:data.orderID})});
+        const j=await r.json();if(!j.ok)throw new Error(j.error||'Error');sub=j.sub;
+        ['formCard','planCard','ppCard','msg'].forEach(id=>$(id).classList.add('hidden'));$('doneCard').classList.remove('hidden');
+        $('doneTxt').textContent=$('dev').value+' · '+(sub.lifetime?T('life'):T('active').replace('{d}',fmtD(sub.expires_at)))}
+      catch(e){show(T('pending').replace('{e}',e.message))}},
+    onError:()=>show(T('fail'))
+  }).render('#pp');
+  document.head.appendChild(s);
+}
+(async()=>{
+  applyUi();
+  if(q.get('id'))$('dev').value=q.get('id');
+  try{const p=await rpc('public_misqal_prices');if(p){prices={month:Number(p.month),year:Number(p.year)}}}catch(_){}
+  $('pMonth').textContent=prices.month+' $';$('pYear').textContent=prices.year+' $';
+  if(norm($('dev').value))check();
+  loadPaypal();
+})();
+}
+</script>
+</body>
+</html>

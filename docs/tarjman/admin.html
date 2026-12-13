@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Misqal Nova · الإدارة</title>
+<meta name="robots" content="noindex">
+<style>
+:root{--bg:#161412;--gold:#e7c77a;--acc:#c9a24a;--soft:#f6f2ea;--ink:#1d1a16;--mute:#6b6459;--line:#e2d9c6;--ok:#1d7a3a;--bad:#b3261e;--trial:#8a6a1c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--soft);color:var(--ink);font:16px/1.5 "Segoe UI",Roboto,Tahoma,system-ui,sans-serif}
+header{background:var(--bg);color:var(--gold);padding:14px 16px;display:flex;align-items:center;gap:10px}
+header img{width:44px;height:44px;border-radius:50%;background:#fff}header h1{margin:0;font-size:19px}
+main{max-width:760px;margin:0 auto;padding:14px;display:flex;flex-direction:column;gap:14px}
+.card{background:#fff;border-radius:16px;padding:14px;box-shadow:0 1px 3px #0001}
+.card h2{margin:0 0 10px;font-size:17px}
+input{height:46px;border:1px solid var(--line);border-radius:12px;padding:0 12px;font-size:16px;width:100%}
+.mono{font-family:monospace;letter-spacing:.04em}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>input{flex:1;min-width:160px}
+button{height:42px;border:0;border-radius:12px;padding:0 14px;font:inherit;font-weight:700;cursor:pointer;background:var(--soft)}
+button.g{background:var(--acc);color:#1d1a16}button.r{background:#fde8e6;color:var(--bad)}
+.msg{font-size:14px;min-height:20px;margin-top:6px}
+.dev{border-top:1px solid var(--line);padding:10px 0;display:flex;flex-direction:column;gap:6px}
+.dev:first-child{border-top:0}
+.badge{display:inline-block;border-radius:10px;padding:2px 8px;font-size:13px;font-weight:700}
+.b-ok{background:#e3f4e8;color:var(--ok)}.b-trial{background:#fbf1d6;color:var(--trial)}.b-exp{background:#fde8e6;color:var(--bad)}
+.small{font-size:13px;color:var(--mute)}
+.hidden{display:none}
+label{font-size:14px;font-weight:600;display:flex;flex-direction:column;gap:4px;flex:1;min-width:120px}
+</style>
+</head>
+<body>
+<header><img src="logo.png" alt=""><h1>Misqal Nova · الإدارة</h1></header>
+<main>
+  <div class="card" id="loginCard">
+    <h2>دخول</h2>
+    <div class="row"><input id="pass" type="password" placeholder="نفس كلمة السر ديال panel-admin"><button class="g" id="loginBtn">دخل</button></div>
+    <div class="msg" id="loginMsg"></div>
+  </div>
+
+  <div id="app" class="hidden">
+    <div class="card">
+      <h2>فعّل تليفون بالكود ديالو</h2>
+      <div class="row"><input id="code" class="mono" dir="ltr" placeholder="A1:B2:C3:D4:E5:F6"></div>
+      <div class="row" style="margin-top:8px">
+        <button class="g" data-m="1">+ شهر</button><button class="g" data-m="3">+ 3 شهور</button><button class="g" data-m="6">+ 6 شهور</button><button class="g" data-m="12">+ عام</button><button class="g" data-m="0">مدى الحياة</button>
+      </div>
+      <div class="msg" id="actMsg"></div>
+    </div>
+
+    <div class="card">
+      <h2>التليفونات (<span id="count">0</span>)</h2>
+      <div class="row" style="margin-bottom:8px"><input id="filter" class="mono" dir="ltr" placeholder="قلب على كود…"><button id="reload">🔄</button></div>
+      <div id="list"></div>
+    </div>
+
+    <div class="card">
+      <h2>الإعدادات</h2>
+      <div class="row">
+        <label>أيام التجربة المجانية<input id="sTrial" type="number" min="0" max="365"></label>
+        <label>ثمن الشهر ($)<input id="sMonth" type="number" min="1" step="0.5"></label>
+        <label>ثمن العام ($)<input id="sYear" type="number" min="1" step="0.5"></label>
+      </div>
+      <div class="row" style="margin-top:8px"><button class="g" id="saveSet">حفظ</button></div>
+      <div class="msg" id="setMsg"></div>
+      <p class="small">الثمن بالدولار، حيت PayPal كيخلص بالدولار. أيام التجربة كتطبق على جميع التليفونات (حتى القدام).</p>
+    </div>
+  </div>
+</main>
+<script>
+{
+const SUPABASE_URL='https://jydjaztpyieaaunzmftk.supabase.co',SUPABASE_KEY='sb_publishable_pSz_ApDvvtrY5JbuAPFvlA_ZNjaEkf-';
+const $=id=>document.getElementById(id);
+let PASS='',all=[];
+async function rpc(fn,body){
+  let r;try{r=await fetch(SUPABASE_URL+'/rest/v1/rpc/'+fn,{method:'POST',headers:{'apikey':SUPABASE_KEY,'Content-Type':'application/json'},body:JSON.stringify(body||{})})}catch(e){throw new Error('ما كاينش الأنترنيت')}
+  const t=await r.text();
+  if(!r.ok){let m='خطأ '+r.status;try{m=JSON.parse(t).message||m}catch(_){}
+    if(r.status===404)m='خاص تحط الملف misqal.sql فـ Supabase (SQL Editor) قبل.';
+    if(/Mot de passe admin/.test(m))m='كلمة السر غالطة';throw new Error(m)}
+  return t?JSON.parse(t):null}
+const norm=v=>{const h=(v||'').replace(/[^0-9a-fA-F]/g,'').toUpperCase();return h.length===12?h.match(/../g).join(':'):null};
+const fmtD=s=>s?new Date(s).toLocaleDateString('fr-FR',{day:'2-digit',month:'2-digit',year:'numeric'}):'';
+function badge(s){const b=document.createElement('span');b.className='badge';
+  if(s.status==='active'){b.classList.add('b-ok');b.textContent=s.lifetime?'مفعل مدى الحياة':'مفعل حتى '+fmtD(s.expires_at)}
+  else if(s.status==='trial'){b.classList.add('b-trial');b.textContent='تجربة حتى '+fmtD(s.trial_ends)}
+  else{b.classList.add('b-exp');b.textContent='سالا'}return b}
+function render(){
+  const f=($('filter').value||'').replace(/[^0-9a-fA-F]/g,'').toUpperCase();
+  const L=$('list');L.textContent='';
+  const items=all.filter(s=>!f||s.mac.replace(/:/g,'').includes(f));
+  $('count').textContent=all.length;
+  if(!items.length){const p=document.createElement('p');p.className='small';p.textContent='ما كاين حتى تليفون مازال.';L.append(p);return}
+  for(const s of items){
+    const d=document.createElement('div');d.className='dev';
+    const top=document.createElement('div');top.className='row';
+    const code=document.createElement('b');code.className='mono';code.dir='ltr';code.textContent=s.mac;
+    top.append(code,badge(s));
+    const meta=document.createElement('div');meta.className='small';meta.textContent='أول مرة: '+fmtD(s.first_seen)+' · آخر مرة: '+fmtD(s.last_seen);
+    const btns=document.createElement('div');btns.className='row';
+    for(const [m,t] of [[1,'+ شهر'],[12,'+ عام'],[0,'مدى الحياة']]){const b=document.createElement('button');b.className='g';b.textContent=t;b.onclick=()=>act(s.mac,m);btns.append(b)}
+    const x=document.createElement('button');x.className='r';x.textContent='وقف';x.onclick=()=>block(s.mac);btns.append(x);
+    d.append(top,meta,btns);L.append(d);
+  }
+}
+async function load(){all=await rpc('admin_misqal_list',{p_pass:PASS})||[];render()}
+async function act(mac,m){
+  const lbl=m===0?'مدى الحياة':m===12?'عام':m+' شهر';
+  if(!confirmBox('تفعيل '+mac+' ('+lbl+')؟'))return;
+  try{const s=await rpc('admin_misqal_activate',{p_pass:PASS,p_mac:mac,p_months:m});$('actMsg').textContent='✅ '+mac+': '+badge(s).textContent;await load()}catch(e){$('actMsg').textContent='❌ '+e.message}}
+async function block(mac){if(!confirmBox('توقيف '+mac+'؟'))return;
+  try{await rpc('admin_misqal_block',{p_pass:PASS,p_mac:mac});await load()}catch(e){$('actMsg').textContent='❌ '+e.message}}
+function confirmBox(t){try{return window.confirm(t)}catch(e){return true}}
+document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>{const c=norm($('code').value);if(!c){$('actMsg').textContent='❌ الكود خاصو يكون 12 حرف/رقم';return}$('code').value=c;act(c,+b.dataset.m)});
+$('filter').oninput=render;$('reload').onclick=()=>load().catch(e=>$('actMsg').textContent='❌ '+e.message);
+$('saveSet').onclick=async()=>{try{await rpc('admin_misqal_settings',{p_pass:PASS,p_trial:+$('sTrial').value,p_month:+$('sMonth').value,p_year:+$('sYear').value});$('setMsg').textContent='✅ تحفظ'}catch(e){$('setMsg').textContent='❌ '+e.message}};
+async function login(){
+  PASS=$('pass').value;$('loginMsg').textContent='…';
+  try{await load();try{sessionStorage.setItem('mna',PASS)}catch(_){}
+    $('loginCard').classList.add('hidden');$('app').classList.remove('hidden');
+    try{const p=await rpc('public_misqal_prices');$('sTrial').value=p.trial_days;$('sMonth').value=p.month;$('sYear').value=p.year}catch(_){}
+  }catch(e){$('loginMsg').textContent='❌ '+e.message}}
+$('loginBtn').onclick=login;$('pass').onkeydown=e=>{if(e.key==='Enter')login()};
+try{const p=sessionStorage.getItem('mna');if(p){$('pass').value=p;login()}}catch(_){}
+}
+</script>
+</body>
+</html>
