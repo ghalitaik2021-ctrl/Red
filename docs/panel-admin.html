@@ -68,6 +68,12 @@
   .choice label:has(input:checked) { border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(255,182,39,.2); }
   .choice small { display: block; color: var(--muted); font-weight: 400; margin-top: 4px; }
   table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .rs { border: 1px solid var(--line); border-radius: 14px; padding: 14px; margin-top: 10px; background: rgba(0,0,0,.18); }
+  .rs-name { font-weight: 800; font-size: 18px; }
+  .rs-meta { color: var(--muted); font-size: 14px; margin-top: 4px; }
+  .rs-btns { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  .rs-btns button { flex: 1; min-width: 140px; }
+  .wa { display: inline-block; margin-top: 8px; padding: 8px 12px; border-radius: 10px; background: #25D366; color: #06210f; font-weight: 800; text-decoration: none; }
   th, td { text-align: left; padding: 9px 6px; border-bottom: 1px solid var(--line); }
   th { color: var(--muted); font-weight: 600; }
   td.mono { font-family: ui-monospace, Menlo, Consolas, monospace; }
@@ -280,13 +286,38 @@ async function enter() {
   const rs = o.resellers;
   $('credUser').innerHTML = rs.map(r => `<option value="${esc(r.username)}">${esc(r.username)} (${r.credits})</option>`).join('');
   if (!rs.length) { $('resList').innerHTML = '<div class="empty">Aucun revendeur</div>'; return; }
-  $('resList').innerHTML = '<table><tr><th>Revendeur</th><th>Crédits</th><th>Activations</th><th>Note</th><th></th></tr>' +
-    rs.map(r => `<tr><td><b>${esc(r.username)}</b></td><td class="plus">${r.credits}</td><td>${r.activations}</td>` +
-      `<td>${esc(r.note)}</td><td><button class="${r.active ? 'danger' : 'edit'}" data-u="${esc(r.username)}" data-a="${r.active ? 0 : 1}">` +
-      `${r.active ? 'Bloquer' : 'Débloquer'}</button></td></tr>`).join('') + '</table>';
-  document.querySelectorAll('#resList button').forEach(b => b.addEventListener('click', async () => {
-    try { await rpc('admin_set_active', { p_pass: pass, p_user: b.dataset.u, p_active: b.dataset.a === '1' }); enter(); }
+  $('resList').innerHTML = rs.map((r, i) => `
+    <div class="rs">
+      <div class="rs-top">
+        <div><div class="rs-name">${esc(r.username)}</div>
+          <div class="rs-meta">Crédits : <b class="plus">${r.credits}</b> · Activations : <b>${r.activations}</b>${r.note ? ' · ' + esc(r.note) : ''}</div></div>
+      </div>
+      <div class="rs-btns">
+        <button class="edit" type="button" data-pw="${i}">🔑 Nouveau mot de passe</button>
+        <button class="${r.active ? 'danger' : 'edit'}" type="button" data-act="${i}">${r.active ? 'Bloquer' : 'Débloquer'}</button>
+      </div>
+      <div class="msg" id="rsMsg${i}"></div>
+    </div>`).join('');
+  document.querySelectorAll('#resList [data-act]').forEach(b => b.addEventListener('click', async () => {
+    const r = rs[+b.dataset.act];
+    try { await rpc('admin_set_active', { p_pass: pass, p_user: r.username, p_active: !r.active }); enter(); }
     catch (e) { show($('resMsg'), e.message); }
+  }));
+  document.querySelectorAll('#resList [data-pw]').forEach(b => b.addEventListener('click', async () => {
+    const i = +b.dataset.pw, r = rs[i];
+    const suggestion = String(Math.floor(100000 + Math.random() * 900000));
+    const np = prompt('Nouveau mot de passe pour ' + r.username + ' (4 caractères minimum) :', suggestion);
+    if (np === null) return;
+    const box = $('rsMsg' + i);
+    if (np.trim().length < 4) return show(box, 'Mot de passe trop court (4 minimum).');
+    try {
+      await rpc('admin_save_reseller', { p_pass: pass, p_user: r.username, p_new_pass: np.trim(), p_note: null });
+      const link = location.origin + '/revendeur';
+      const text = 'Smart ZTR – Espace revendeur\n' + link + '\nIdentifiant : ' + r.username + '\nMot de passe : ' + np.trim();
+      box.className = 'msg ok';
+      box.innerHTML = 'Mot de passe changé ✔<br>Identifiant : <b>' + esc(r.username) + '</b> · Mot de passe : <b>' + esc(np.trim()) +
+        '</b><br><a class="wa" target="_blank" rel="noopener" href="https://wa.me/?text=' + encodeURIComponent(text) + '">Envoyer par WhatsApp</a>';
+    } catch (e) { show(box, e.message); }
   }));
 }
 
