@@ -29,13 +29,32 @@ class VideoQuality {
 
   /// Bigger buffer (fewer freezes) + optional picture enhancement.
   static Future<void> apply(Player player, {bool live = true}) async {
-    // Live channels: a bit more buffer against weak connections.
-    // Films: keep mpv's defaults (they worked well).
     final props = <String, String>{
-      if (live) 'cache': 'yes',
-      if (live) 'demuxer-max-bytes': '64MiB',
-      if (live) 'demuxer-readahead-secs': '10',
+      // When the server drops the connection for a moment, FFmpeg reconnects
+      // by itself in the background: the picture keeps going instead of
+      // cutting. Live streams also reconnect when the server "ends" them.
+      'stream-lavf-o': [
+        'reconnect=1',
+        'reconnect_streamed=1',
+        'reconnect_on_network_error=1',
+        'reconnect_delay_max=4',
+        if (live) 'reconnect_at_eof=1',
+      ].join(','),
+      'network-timeout': '15',
       'hls-bitrate': 'max',
+      if (live) ...{
+        // Keep ~20 s of picture ahead so short slowdowns are not seen.
+        'cache': 'yes',
+        'cache-secs': '20',
+        'demuxer-max-bytes': '96MiB',
+        'demuxer-max-back-bytes': '16MiB',
+        'demuxer-readahead-secs': '20',
+        // If the buffer runs out, wait for 3 s of picture before playing
+        // again (one short pause instead of many small freezes).
+        'cache-pause': 'yes',
+        'cache-pause-wait': '3',
+        'cache-pause-initial': 'no',
+      },
     };
     if (enhanced) {
       props.addAll({
