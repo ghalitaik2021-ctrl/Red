@@ -136,7 +136,7 @@ try{Object.assign(cfg,JSON.parse(localStorage.getItem('ztt')||'{}'))}catch(e){}
 const saveCfg=()=>{try{localStorage.setItem('ztt',JSON.stringify(cfg))}catch(e){}};
 cfg.my='dar';cfg.his='es';
 /* self-update: always load the newest version */
-const APP_V=17;
+const APP_V=18;
 async function checkUpdate(){try{
   const r=await fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'});const t=await r.text();
   const m=/const APP_V=(\d+);/.exec(t);if(m&&+m[1]>APP_V&&!on)location.replace(location.pathname+'?v='+m[1]);
@@ -200,6 +200,7 @@ function rules(){
   return 'You are a live interpreter. Detect the language of what was said. '+
   'If it is Moroccan Darija, Arabic, French or English (or a mix of them), that is speaker "A": translate it into Spanish. '+
   'If it is Spanish, that is speaker "B": translate it into Moroccan Darija.'+dar+
+  ' '+'DARIJA RULES: whenever you translate into Darija, speak ONLY real Moroccan Darija as people speak it in the streets of Casablanca. NEVER use Modern Standard Arabic (fusha), never Egyptian, Gulf or Levantine Arabic, not even one sentence, even if the previous answer was in fusha. Use Darija words: شنو not ماذا، واش not هل، بغيت not أريد، دابا not الآن، فين not أين، كيفاش not كيف، علاش not لماذا، بزاف not كثيرا، مزيان not جيد، ديال not الخاص ب، كاين / ماكاينش not يوجد / لا يوجد، شحال not كم، عافاك not من فضلك، غادي not سوف، خاص not يجب، ماشي not ليس. Examples: "¿Cuánto cuesta esto?" → "بشحال هادي؟"; "¿Dónde está el baño?" → "فين كاين الطواليت؟"; "Necesito ayuda con esto" → "خاصني شي معاونة فهادي"; "Mañana vengo a las diez" → "غدا نجي مع العشرة"; "No tengo tiempo ahora" → "ما عنديش الوقت دابا"; "¿Puedes enviarme el precio?" → "واش تقدر تصيفط ليا الثمن؟". Never add greetings such as السلام عليكم and never add polite phrases that the speaker did not say. '+
   ' IMPORTANT: English always goes to Spanish, French always goes to Spanish, Darija/Arabic always goes to Spanish. Only Spanish goes to Darija. Never translate English or French into Darija or Arabic.'+
   ' Keep the translation natural, spoken and short, same meaning and politeness. Do not add anything. '+
   'Even if the audio is quiet, short, unclear or has background noise, do your best to understand the words. Use speaker "none" ONLY if there are no spoken words at all. '+
@@ -222,8 +223,11 @@ function pickVoice(lang){
     return vs.find(v=>v.lang===l.tts&&/natural|online/i.test(v.name))||vs.find(v=>v.lang===l.tts)||vs.find(v=>v.lang&&v.lang.toLowerCase().startsWith(l.alt))}catch(e){return null}
 }
 try{speechSynthesis.getVoices();speechSynthesis.onvoiceschanged=()=>{}}catch(e){}
+function playWavB64(b64){return new Promise((res,rej)=>{try{const a=new Audio('data:audio/wav;base64,'+b64);a.onended=()=>res();a.onerror=()=>rej(new Error('play'));
+  const t=setTimeout(res,60000);a.addEventListener('ended',()=>clearTimeout(t));a.play().catch(rej)}catch(e){rej(e)}})}
 async function speak(text,lang){
   speaking=true;setState();
+  try{await playWavB64(await geminiTTS(text,lang));await new Promise(r=>setTimeout(r,350));speaking=false;resetVad();setState();return}catch(e){}
   try{
     if(nativeTTS){
       try{await nativeTTS.speak({text,lang:L[lang].tts,rate:1.0,pitch:1.0,volume:1.0,category:'playback'})}
@@ -409,12 +413,13 @@ function liveRules(){const A=L[cfg.my],B=L[cfg.his];
   'if it is Moroccan Darija, Arabic, French or English, say ONLY its translation in Spanish. '+
   'If it is Spanish, say ONLY its translation in Moroccan Darija, the way Moroccans really speak day to day, not Modern Standard Arabic. '+
   'IMPORTANT: English always goes to Spanish, French always goes to Spanish, Darija or Arabic always goes to Spanish. Only Spanish goes to Darija. Never translate English or French into Darija or Arabic. '+
+  'DARIJA RULES: whenever you translate into Darija, speak ONLY real Moroccan Darija as people speak it in the streets of Casablanca. NEVER use Modern Standard Arabic (fusha), never Egyptian, Gulf or Levantine Arabic, not even one sentence, even if the previous answer was in fusha. Use Darija words: شنو not ماذا، واش not هل، بغيت not أريد، دابا not الآن، فين not أين، كيفاش not كيف، علاش not لماذا، بزاف not كثيرا، مزيان not جيد، ديال not الخاص ب، كاين / ماكاينش not يوجد / لا يوجد، شحال not كم، عافاك not من فضلك، غادي not سوف، خاص not يجب، ماشي not ليس. Examples: "¿Cuánto cuesta esto?" → "بشحال هادي؟"; "¿Dónde está el baño?" → "فين كاين الطواليت؟"; "Necesito ayuda con esto" → "خاصني شي معاونة فهادي"; "Mañana vengo a las diez" → "غدا نجي مع العشرة"; "No tengo tiempo ahora" → "ما عنديش الوقت دابا"; "¿Puedes enviarme el precio?" → "واش تقدر تصيفط ليا الثمن؟". Never add greetings such as السلام عليكم and never add polite phrases that the speaker did not say. '+
   'Never answer questions yourself, never greet, never comment, never explain, never add anything. Translate in the first person exactly what the speaker said. If you only hear noise, stay silent.'}
 function liveConnect(){
   if(!cfg.key||!useLive()||live)return;
   const model=LIVE_MODELS[liveMi%LIVE_MODELS.length];
   let ws;try{ws=new WebSocket('wss://generativelanguage.googleapis.com/ws/google.ai.generativelanguage.v1beta.GenerativeService.BidiGenerateContent?key='+encodeURIComponent(cfg.key))}catch(e){liveFail=99;setState();return}
-  const me={ws,ready:false,model,inT:'',outT:'',bub:null,pcm:[],lastMsg:Date.now(),born:Date.now()};live=me;setState();
+  const me={ws,ready:false,model,inT:'',outT:'',bub:null,pcm:[],lastMsg:Date.now(),born:Date.now(),turns:0};live=me;setState();
   ws.onopen=()=>ws.send(JSON.stringify({setup:{model:'models/'+model,generationConfig:{responseModalities:['AUDIO'],speechConfig:{voiceConfig:{prebuiltVoiceConfig:{voiceName:VOICE}}}},
     systemInstruction:{parts:[{text:liveRules()}]},inputAudioTranscription:{},outputAudioTranscription:{}}}));
   ws.onmessage=async ev=>{let d=ev.data;if(typeof d!=='string'){try{d=await d.text()}catch(e){return}}
@@ -428,28 +433,29 @@ function liveConnect(){
     if(sc.outputTranscription&&sc.outputTranscription.text){me.outT+=sc.outputTranscription.text;showLive(me)}
     const parts=(sc.modelTurn&&sc.modelTurn.parts)||[];
     for(const p of parts){const id=p.inlineData;if(id&&id.data){const rt=rateOf(id.mimeType);playPcm(id.data,rt);try{const bn=atob(id.data),k=bn.length>>1,a=new Int16Array(k);for(let i=0;i<k;i++){let v=bn.charCodeAt(2*i)|(bn.charCodeAt(2*i+1)<<8);if(v>32767)v-=65536;a[i]=v}me.pcm.push(a);me.pcm.rate=rt}catch(e){}}}
-    if(sc.turnComplete){showLive(me);if(me.bub){const o2=me.outT.trim(),ar2=/[\u0600-\u06FF]/.test(o2);addActions(me.bub.d,o2,ar2?cfg.my:cfg.his,me.pcm)}me.inT='';me.outT='';me.bub=null;me.pcm=[]}
+    if(sc.turnComplete){me.turns++;showLive(me);if(me.bub){const o2=me.outT.trim(),ar2=/[\u0600-\u06FF]/.test(o2);addActions(me.bub.d,o2,ar2?cfg.my:cfg.his,me.pcm)}me.inT='';me.outT='';me.bub=null;me.pcm=[]}
   };
   ws.onerror=()=>{};
   ws.onclose=ev=>{const was=me.ready;if(live===me)live=null;
-    if(!was){liveFail++;liveMi++;D.last='live '+ev.code+' '+String(ev.reason||'').slice(0,70);dbg();
+    if(!was){liveFail++;liveMi++;liveFailAt=Date.now();D.last='live '+ev.code+' '+String(ev.reason||'').slice(0,70);dbg();
       if(!useLive())msg(T('liveFail'))}
     setState();
     if(on&&useLive())setTimeout(()=>{if(on&&!live)liveConnect()},was?300:1000)};
 }
-let lastLoud=0;
+let lastLoud=0,liveFailAt=0;
 function liveRestart(){if(!live)return;const w=live.ws;live=null;try{w.onclose=null;w.close()}catch(e){}if(on&&useLive())liveConnect();setState()}
 /* watchdog: unblock the app when a session or the speaker gets stuck */
 setInterval(()=>{
   try{
     if(ctx&&ctx.state==='suspended')ctx.resume().catch(()=>{});
     if(speaking&&ctx&&srcs.length===0&&ctx.currentTime>playT+1.5){clearTimeout(playEndTimer);playT=0;speaking=false;setState()}
+    if(on&&cfg.mode!=='classic'&&!useLive()&&Date.now()-liveFailAt>60000&&!working&&!talking&&!speaking){liveFail=0;liveMi=0;resetVad();setState()}
     if(!on||!useLive())return;
     const now=Date.now();
     if(live&&live.ready&&live.ws.readyState!==1){liveRestart();return}
     if(live&&!live.ready&&now-live.born>12000){liveRestart();return}
     if(live&&live.ready&&!speaking&&lastLoud>live.lastMsg+300&&now-lastLoud>7000&&now-live.lastMsg>7000){D.last='reconnect';dbg();liveRestart();return}
-    if(live&&live.ready&&now-live.born>9*60000&&!speaking&&now-lastLoud>3000){liveRestart();return}
+    if(live&&live.ready&&(now-live.born>9*60000||live.turns>=6)&&!speaking&&now-lastLoud>2500){liveRestart();return}
     if(!live)liveConnect();
   }catch(e){}
 },1000);
