@@ -7,6 +7,7 @@ import '../config.dart';
 import '../device.dart';
 import '../stalker.dart';
 import '../subscription.dart';
+import '../updater.dart';
 import '../widgets/stb.dart';
 import 'downloads_screen.dart';
 import 'live_screen.dart';
@@ -65,6 +66,10 @@ class _HomeScreenState extends State<HomeScreen> {
     _loadCats();
     // No portal yet: wait for the admin / reseller to add one remotely.
     _poll = Timer.periodic(const Duration(seconds: 20), (_) => _checkRemote());
+    // New version published? Offer it a few seconds after opening.
+    Future.delayed(const Duration(seconds: 4), () {
+      if (mounted) Updater.check(context);
+    });
   }
 
   @override

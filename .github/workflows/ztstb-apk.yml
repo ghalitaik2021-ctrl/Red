@@ -44,10 +44,12 @@ jobs:
         run: dart run flutter_launcher_icons
 
       - name: Build APK
-        run: flutter build apk --release
+        run: flutter build apk --release --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }}
 
       - name: Rename APK
-        run: cp build/app/outputs/flutter-apk/app-release.apk SmartZTR.apk
+        run: |
+          cp build/app/outputs/flutter-apk/app-release.apk SmartZTR.apk
+          echo ${{ github.run_number }} > version.txt
 
       - uses: actions/upload-artifact@v4
         with:
@@ -68,6 +70,8 @@ jobs:
           tag_name: smartztr-apk
           name: Smart ZTR – dernière version (lien fixe)
           body: Lien fixe, toujours la dernière version. Utilisé pour le code Downloader.
-          files: ztstb/SmartZTR.apk
+          files: |
+            ztstb/SmartZTR.apk
+            ztstb/version.txt
           overwrite_files: true
           make_latest: false
