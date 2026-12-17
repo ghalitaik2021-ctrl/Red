@@ -12,7 +12,6 @@ s = manifest.read_text(encoding="utf-8")
 extra = [
     '<uses-permission android:name="android.permission.INTERNET"/>',
     '<uses-permission android:name="android.permission.WAKE_LOCK"/>',
-    '<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>',
     '<uses-feature android:name="android.hardware.touchscreen" android:required="false"/>',
     '<uses-feature android:name="android.software.leanback" android:required="false"/>',
 ]
@@ -54,17 +53,13 @@ if kt_files:
     pkg = re.search(r"^package\s+([\w.]+)", kt.read_text(encoding="utf-8"), re.M).group(1)
     kt.write_text(f'''package {pkg}
 
-import android.app.PendingIntent
 import android.content.Intent
-import android.content.pm.PackageInstaller
 import android.media.MediaDrm
 import android.net.Uri
-import android.os.Build
 import android.provider.Settings
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
-import java.io.File
 import java.util.UUID
 
 class MainActivity : FlutterActivity() {{
@@ -76,67 +71,16 @@ class MainActivity : FlutterActivity() {{
             }}
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "zt/update")
             .setMethodCallHandler {{ call, result ->
-                when (call.method) {{
-                    "canInstall" -> result.success(canInstall())
-                    "openInstallSettings" -> {{ openInstallSettings(); result.success(true) }}
-                    "install" -> {{
-                        try {{
-                            install(call.argument<String>("path")!!)
-                            result.success(true)
-                        }} catch (e: Throwable) {{
-                            result.error("install", e.message, null)
-                        }}
+                if (call.method == "open") {{
+                    val ok = try {{
+                        startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(call.argument<String>("url")!!)))
+                        true
+                    }} catch (e: Throwable) {{
+                        false
                     }}
-                    else -> result.notImplemented()
-                }}
+                    result.success(ok)
+                }} else result.notImplemented()
             }}
-    }}
-
-    // ---------- In-app update (installs over the current version) ----------
-    private fun canInstall(): Boolean =
-        Build.VERSION.SDK_INT < Build.VERSION_CODES.O || packageManager.canRequestPackageInstalls()
-
-    private fun openInstallSettings() {{
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {{
-            try {{
-                startActivity(Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:$packageName")))
-            }} catch (e: Throwable) {{
-                startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS))
-            }}
-        }}
-    }}
-
-    private fun install(path: String) {{
-        val installer = packageManager.packageInstaller
-        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
-        val id = installer.createSession(params)
-        installer.openSession(id).use {{ session ->
-            File(path).inputStream().use {{ input ->
-                session.openWrite("update.apk", 0, File(path).length()).use {{ out ->
-                    input.copyTo(out)
-                    session.fsync(out)
-                }}
-            }}
-            val intent = Intent(this, MainActivity::class.java).setAction("zt.INSTALL_STATUS")
-            var flags = PendingIntent.FLAG_UPDATE_CURRENT
-            if (Build.VERSION.SDK_INT >= 31) flags = flags or PendingIntent.FLAG_MUTABLE
-            val pending = PendingIntent.getActivity(this, id, intent, flags)
-            session.commit(pending.intentSender)
-        }}
-    }}
-
-    override fun onNewIntent(intent: Intent) {{
-        super.onNewIntent(intent)
-        if (intent.action != "zt.INSTALL_STATUS") return
-        val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
-        if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {{
-            @Suppress("DEPRECATION")
-            val confirm = intent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
-            if (confirm != null) {{
-                confirm.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                startActivity(confirm)
-            }}
-        }}
     }}
 
     /** Widevine ID (kept after reinstall and factory reset), else ANDROID_ID. */
