@@ -82,7 +82,7 @@ class _DownloadsScreenState extends State<DownloadsScreen> {
                   ? const StbMessage(
                       icon: Icons.download_for_offline_outlined,
                       text:
-                          'Aucun téléchargement.\nDans Vidéo Club ou Séries, ouvrez un titre puis « Télécharger ».\nIdéal avant un voyage : regardez ensuite sans Internet.')
+                          'Aucun téléchargement.\nDans Films ou Séries, ouvrez un titre puis « Télécharger ».\nIdéal avant un voyage : regardez ensuite sans Internet.')
                   : ListView.separated(
                       padding: const EdgeInsets.all(14),
                       itemCount: tasks.length,

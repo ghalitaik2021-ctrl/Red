@@ -2,16 +2,16 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-// Palette : encre bleu nuit + vert menthe.
-const kBgTop = Color(0xFF080A14);
-const kBgBottom = Color(0xFF171B38);
-const kPanel = Color(0xFF131730);
-const kPanelLight = Color(0xFF1E2447);
-const kLine = Color(0xFF2E3665);
+// Palette : noir doux + vert menthe.
+const kBgTop = Color(0xFF0B0C10);
+const kBgBottom = Color(0xFF0B0C10);
+const kPanel = Color(0xFF16181F);
+const kPanelLight = Color(0xFF20232C);
+const kLine = Color(0xFF2A2E39);
 const kAccent = Color(0xFF2EE6A6);
 const kOnAccent = Color(0xFF00231A);
 const kText = Colors.white;
-const kMuted = Color(0xFF9BA3C7);
+const kMuted = Color(0xFF9A9FAD);
 
 const kBgGradient = LinearGradient(
   begin: Alignment.topLeft,
@@ -45,7 +45,7 @@ class StbLogo extends StatelessWidget {
         const TextSpan(text: ' TV', style: TextStyle(color: kAccent)),
       ]),
       style: TextStyle(
-          fontSize: size, fontWeight: FontWeight.w900, letterSpacing: 2),
+          fontSize: size, fontWeight: FontWeight.w800, letterSpacing: -0.5),
     );
   }
 }
@@ -104,7 +104,7 @@ class _StbClockState extends State<StbClock> {
 String hhmm(DateTime d) =>
     '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 
-/// Top bar: logo, title, clock.
+/// Top bar of the inner pages: round back button and a large title.
 class StbTopBar extends StatelessWidget {
   final String? title;
   final bool back;
@@ -114,50 +114,61 @@ class StbTopBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final narrow = MediaQuery.of(context).size.width < 600;
-    return Container(
-      height: 64,
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: kLine)),
-      ),
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(18, 14, 18, 12),
       child: Row(
         children: [
-          if (back)
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: IconButton(
-                color: kText,
-                icon: const Icon(Icons.arrow_back),
-                onPressed: () => Navigator.maybePop(context),
-              ),
-            ),
-          if (!narrow || title == null) StbLogo(size: narrow ? 20 : 22),
-          if (title != null) ...[
-            if (!narrow)
-              Container(
-                  width: 1,
-                  height: 26,
-                  color: kLine,
-                  margin: const EdgeInsets.symmetric(horizontal: 14)),
-            Flexible(
-              child: Text(title!,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
-                      color: kText,
-                      fontSize: 18,
-                      fontWeight: FontWeight.w600)),
-            ),
+          if (back) ...[
+            RoundButton(
+                icon: Icons.arrow_back_rounded,
+                tooltip: 'Retour',
+                onTap: () => Navigator.maybePop(context)),
+            const SizedBox(width: 14),
           ],
-          const Spacer(),
+          Expanded(
+            child: Text(title ?? '',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                    color: kText,
+                    fontSize: 24,
+                    letterSpacing: -0.5,
+                    fontWeight: FontWeight.w800)),
+          ),
           ...actions,
-          const SizedBox(width: 12),
-          StbClock(showDate: !narrow),
         ],
       ),
     );
   }
+}
+
+class RoundButton extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+  final Color color;
+  const RoundButton(
+      {super.key,
+      required this.icon,
+      required this.tooltip,
+      required this.onTap,
+      this.color = kText});
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+        message: tooltip,
+        child: StbFocus(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(22),
+          builder: (_, f) => Container(
+            width: 44,
+            height: 44,
+            decoration: BoxDecoration(
+                shape: BoxShape.circle, color: f ? kAccent : kPanelLight),
+            child: Icon(icon, size: 22, color: f ? kOnAccent : color),
+          ),
+        ),
+      );
 }
 
 /// Focusable item that works with touch and with a TV remote.
@@ -240,7 +251,7 @@ class StbRow extends StatelessWidget {
       autofocus: autofocus,
       onTap: onTap,
       onLongPress: onLongPress,
-      borderRadius: BorderRadius.circular(6),
+      borderRadius: BorderRadius.circular(12),
       builder: (context, focused) {
         final hi = focused;
         final bg = hi
@@ -255,12 +266,7 @@ class StbRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12),
           decoration: BoxDecoration(
             color: bg,
-            borderRadius: BorderRadius.circular(6),
-            border: Border(
-              left: BorderSide(
-                  color: selected && !hi ? kAccent : Colors.transparent,
-                  width: 3),
-            ),
+            borderRadius: BorderRadius.circular(12),
           ),
           child: Row(
             children: [
@@ -307,9 +313,8 @@ class StbPanel extends StatelessWidget {
     return Container(
       padding: padding,
       decoration: BoxDecoration(
-        color: kPanel.withOpacity(0.85),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: kLine),
+        color: kPanel,
+        borderRadius: BorderRadius.circular(20),
       ),
       child: child,
     );
@@ -346,6 +351,8 @@ class NetImage extends StatelessWidget {
     if (u == null || u.isEmpty || !u.startsWith('http')) return ph;
     return Image.network(
       u,
+      // Decoded at display size: keeps memory low on TV boxes.
+      cacheWidth: (width * MediaQuery.devicePixelRatioOf(context)).round(),
       width: width,
       height: height,
       fit: fit,

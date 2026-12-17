@@ -21,5 +21,7 @@ abstract class Source {
   Future<List<Genre>> vodCategories(String module);
   Future<VodPage<VodItem>> vodPage(String module, String categoryId, int page,
       {String search = ''});
+  /// Every film or series of the playlist, for the search.
+  Future<List<VodItem>> allVod(String module);
   Future<List<Season>> seasons(VodItem item);
 }

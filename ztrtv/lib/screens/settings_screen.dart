@@ -238,7 +238,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   color: kAccent,
                   fontSize: 24,
                   fontWeight: FontWeight.w800,
-                  fontFamily: 'monospace',
                   letterSpacing: 1)),
         ],
       );
@@ -391,7 +390,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
   Widget _qualityCard() {
     return StbPanel(
       padding: const EdgeInsets.all(6),
-      child: SwitchListTile(
+      child: Material(
+        type: MaterialType.transparency,
+        child: SwitchListTile(
         value: VideoQuality.enhanced,
         activeColor: kAccent,
         onChanged: (v) async {
@@ -405,6 +406,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             'Recommandé sur les TV et téléphones récents. '
             'Si la vidéo saccade, désactivez-la.',
             style: TextStyle(color: kMuted, fontSize: 12.5)),
+        ),
       ),
     );
   }

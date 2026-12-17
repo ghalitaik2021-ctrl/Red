@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:math';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import 'package:http/http.dart' as http;
@@ -238,6 +239,9 @@ class Session {
   static Map<String, String> get streamHeaders =>
       isM3u ? XtreamSource.streamHeaders : Stalker.streamHeaders;
   static String? error;
+
+  /// Goes up each time a playlist is opened, so the tabs reload.
+  static final revision = ValueNotifier<int>(0);
   static String? account;
 
   static Future<void> open(Portal p) async {
@@ -255,5 +259,6 @@ class Session {
     } on StbException catch (e) {
       error = e.message;
     }
+    revision.value++;
   }
 }

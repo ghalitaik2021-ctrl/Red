@@ -24,6 +24,7 @@ class StbApp extends StatelessWidget {
         debugShowCheckedModeBanner: false,
         theme: ThemeData(
           useMaterial3: true,
+          fontFamily: 'Manrope',
           brightness: Brightness.dark,
           colorScheme: ColorScheme.fromSeed(
             seedColor: kAccent,
@@ -37,15 +38,15 @@ class StbApp extends StatelessWidget {
             filled: true,
             fillColor: kPanelLight,
             border: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(14),
               borderSide: const BorderSide(color: kLine),
             ),
             enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(14),
               borderSide: const BorderSide(color: kLine),
             ),
             focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(8),
+              borderRadius: BorderRadius.circular(14),
               borderSide: const BorderSide(color: kAccent, width: 2),
             ),
           ),

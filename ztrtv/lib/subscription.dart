@@ -190,7 +190,6 @@ class _ExpiredScreenState extends State<ExpiredScreen> {
                                 color: widget.accent,
                                 fontSize: 26,
                                 fontWeight: FontWeight.w900,
-                                fontFamily: 'monospace',
                                 letterSpacing: 1)),
                       ],
                     ),

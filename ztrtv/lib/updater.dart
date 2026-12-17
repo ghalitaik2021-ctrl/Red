@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 
-import 'config.dart';
 import 'widgets/stb.dart';
 
 /// When a newer version is published, the app says so and opens the download

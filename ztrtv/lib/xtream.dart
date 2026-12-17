@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
 import 'source.dart';
@@ -69,6 +70,8 @@ class XtreamSource implements Source {
     final u = Uri.parse('$_base/player_api.php').replace(queryParameters: q);
     final text = await _getText(u.toString());
     try {
+      // Big lists are decoded off the UI thread so scrolling stays smooth.
+      if (text.length > 200000) return await compute(jsonDecode, text);
       return jsonDecode(text);
     } catch (_) {
       throw StbException('Réponse invalide du serveur.');
@@ -358,7 +361,7 @@ class XtreamSource implements Source {
       final kind = module == 'series' ? 'series' : 'vod';
       list = [
         for (final e in _entries)
-          if (e.kind == kind && e.group == cat)
+          if (e.kind == kind && (cat == '*' || e.group == cat))
             VodItem(
               id: 'm${e.index}',
               name: e.name,
@@ -372,7 +375,10 @@ class XtreamSource implements Source {
             ),
       ];
     } else if (module == 'series') {
-      final j = await _api({'action': 'get_series', 'category_id': cat});
+      final j = await _api({
+        'action': 'get_series',
+        if (cat != '*') 'category_id': cat,
+      });
       list = j is! List
           ? []
           : [
@@ -390,7 +396,10 @@ class XtreamSource implements Source {
                 ),
             ];
     } else {
-      final j = await _api({'action': 'get_vod_streams', 'category_id': cat});
+      final j = await _api({
+        'action': 'get_vod_streams',
+        if (cat != '*') 'category_id': cat,
+      });
       list = j is! List
           ? []
           : [
@@ -412,6 +421,9 @@ class XtreamSource implements Source {
     _vodCache[key] = list;
     return list;
   }
+
+  @override
+  Future<List<VodItem>> allVod(String module) => _vodList(module, '*');
 
   @override
   Future<VodPage<VodItem>> vodPage(String module, String categoryId, int page,

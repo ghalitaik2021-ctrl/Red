@@ -705,6 +705,9 @@ class Stalker implements Source {
     return VodPage(items, int.tryParse(_s(js['total_items'])) ?? items.length);
   }
 
+  @override
+  Future<List<VodItem>> allVod(String module) async => const [];
+
   Future<List<Season>> seasons(VodItem item) async {
     final js = await call({
       'type': item.module,
