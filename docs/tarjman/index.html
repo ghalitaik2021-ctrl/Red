@@ -140,10 +140,10 @@ try{Object.assign(cfg,JSON.parse(localStorage.getItem('ztt')||'{}'))}catch(e){}
 const saveCfg=()=>{try{localStorage.setItem('ztt',JSON.stringify(cfg))}catch(e){}};
 if(!['dar','fr','en'].includes(cfg.out))cfg.out='dar';cfg.my=cfg.out;cfg.his='es';
 /* self-update: always load the newest version */
-const APP_V=19;
+const APP_V=20;
 async function checkUpdate(){try{
   const r=await fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'});const t=await r.text();
-  const m=/const APP_V=(\d+);/.exec(t);if(m&&+m[1]>APP_V&&!on)location.replace(location.pathname+'?v='+m[1]);
+  const m=/const APP_V=(\d+);/.exec(t);if(m&&+m[1]>APP_V){if(on&&(speaking||working||talking)){setTimeout(checkUpdate,5000);return}try{if(on)stopMic()}catch(e){}location.replace(location.pathname+'?v='+m[1])}
 }catch(e){}}
 setTimeout(checkUpdate,1500);
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate()});
