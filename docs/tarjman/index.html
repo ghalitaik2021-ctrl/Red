@@ -140,7 +140,7 @@ try{Object.assign(cfg,JSON.parse(localStorage.getItem('ztt')||'{}'))}catch(e){}
 const saveCfg=()=>{try{localStorage.setItem('ztt',JSON.stringify(cfg))}catch(e){}};
 if(!['dar','fr','en'].includes(cfg.out))cfg.out='dar';cfg.my=cfg.out;cfg.his='es';
 /* self-update: always load the newest version */
-const APP_V=21;
+const APP_V=22;
 async function checkUpdate(){try{
   const r=await fetch(location.pathname+'?nc='+Date.now(),{cache:'no-store'});const t=await r.text();
   const m=/const APP_V=(\d+);/.exec(t);if(m&&+m[1]>APP_V){if(on&&(speaking||working||talking)){setTimeout(checkUpdate,5000);return}try{if(on)stopMic()}catch(e){}location.replace(location.pathname+'?v='+m[1])}
@@ -335,13 +335,13 @@ async function pump(){
   while(jobs.length){
     const job=jobs.shift();setState();if(job.wav)msg('');
     try{
-      const parts=job.audio?[{inline_data:{mime_type:job.audio.mime,data:job.audio.data}},{text:rules()}]:job.wav?[{inline_data:{mime_type:'audio/wav',data:job.wav}},{text:rules()}]:[{text:rules()+'\n\nThe text (typed, not audio): """'+job.text+'"""'}];
+      const parts=job.audio?[{inline_data:{mime_type:job.audio.mime,data:job.audio.data}},{text:rules()}]:job.wav?[{inline_data:{mime_type:'audio/wav',data:job.wav}},{text:rules()}]:[{text:rules()+(job.es?'\n\nThis text is Spanish: it is speaker "B", translate it into '+L[cfg.out].en+'.':'')+'\n\nThe text (typed, not audio): """'+job.text+'"""'}];
       let r=await gemini(parts);
       if(job.wav){D.last=(lastMs/1000).toFixed(1)+'s '+goodModel.replace('gemini-','')+' · '+String(r&&r.speaker)+': '+String((r&&(r.heard||r.translation))||'').slice(0,40);dbg()}
       if(r&&Array.isArray(r))r=r[0];
       const sp=String((r&&r.speaker)||'').trim().toUpperCase();
       if(!r||!r.translation||(sp==='NONE'&&!String(r.heard||'').trim())){if(job.wav)msg(T('notUnd'));continue}
-      r.speaker=sp==='B'?'B':'A';
+      r.speaker=(job.es||sp==='B')?'B':'A';
       msg('');
       const fromA=r.speaker==='A',lang=fromA?cfg.his:cfg.my;
       addBubble(fromA?'me':'him',String(r.translation),String(r.heard||''),lang);
@@ -436,6 +436,7 @@ function liveRules(){const A=L[cfg.my],B=L[cfg.his];
   'If it is Spanish, say ONLY its translation in '+(cfg.out==='dar'?'Moroccan Darija, the way Moroccans really speak day to day, not Modern Standard Arabic. ':cfg.out==='fr'?'French, with a natural accent from France. ':'English, natural and simple. ')+
   'IMPORTANT: English always goes to Spanish, French always goes to Spanish, Darija or Arabic always goes to Spanish. Only Spanish goes to '+L[cfg.out].en+'. Never translate English or French into Darija or Arabic. '+
   'DARIJA RULES: whenever you translate into Darija, speak ONLY real Moroccan Darija as people speak it in the streets of Casablanca. NEVER use Modern Standard Arabic (fusha), never Egyptian, Gulf or Levantine Arabic, not even one sentence, even if the previous answer was in fusha. Use Darija words: شنو not ماذا، واش not هل، بغيت not أريد، دابا not الآن، فين not أين، كيفاش not كيف، علاش not لماذا، بزاف not كثيرا، مزيان not جيد، ديال not الخاص ب، كاين / ماكاينش not يوجد / لا يوجد، شحال not كم، عافاك not من فضلك، غادي not سوف، خاص not يجب، ماشي not ليس. Examples: "¿Cuánto cuesta esto?" → "بشحال هادي؟"; "¿Dónde está el baño?" → "فين كاين الطواليت؟"; "Necesito ayuda con esto" → "خاصني شي معاونة فهادي"; "Mañana vengo a las diez" → "غدا نجي مع العشرة"; "No tengo tiempo ahora" → "ما عنديش الوقت دابا"; "¿Puedes enviarme el precio?" → "واش تقدر تصيفط ليا الثمن؟". Never add greetings such as السلام عليكم and never add polite phrases that the speaker did not say. '+
+  'VERY IMPORTANT: when the speaker talks in Spanish, your answer must NEVER be in Spanish: always say it in '+L[cfg.out].en+'. Never repeat Spanish words back in Spanish. '+
   'Never answer questions yourself, never greet, never comment, never explain, never add anything. Translate in the first person exactly what the speaker said. If you only hear noise, stay silent.'}
 function liveConnect(){
   if(!cfg.key||!useLive()||live)return;
@@ -452,9 +453,14 @@ function liveConnect(){
     const sc=m.serverContent;if(!sc)return;
     if(sc.interrupted)stopPlay();
     if(sc.inputTranscription&&sc.inputTranscription.text)me.inT+=sc.inputTranscription.text;
-    if(sc.outputTranscription&&sc.outputTranscription.text){me.outT+=sc.outputTranscription.text;showLive(me)}
+    if(sc.outputTranscription&&sc.outputTranscription.text){me.outT+=sc.outputTranscription.text;
+      if(!me.bad&&echoEs(me)){me.bad=true;stopPlay();if(me.bub){try{me.bub.d.remove()}catch(e){}me.bub=null}}
+      if(!me.bad)showLive(me)}
     const parts=(sc.modelTurn&&sc.modelTurn.parts)||[];
-    for(const p of parts){const id=p.inlineData;if(id&&id.data){const rt=rateOf(id.mimeType);playPcm(id.data,rt);try{const bn=atob(id.data),k=bn.length>>1,a=new Int16Array(k);for(let i=0;i<k;i++){let v=bn.charCodeAt(2*i)|(bn.charCodeAt(2*i+1)<<8);if(v>32767)v-=65536;a[i]=v}me.pcm.push(a);me.pcm.rate=rt}catch(e){}}}
+    for(const p of parts){const id=p.inlineData;if(id&&id.data&&!me.bad){const rt=rateOf(id.mimeType);playPcm(id.data,rt);try{const bn=atob(id.data),k=bn.length>>1,a=new Int16Array(k);for(let i=0;i<k;i++){let v=bn.charCodeAt(2*i)|(bn.charCodeAt(2*i+1)<<8);if(v>32767)v-=65536;a[i]=v}me.pcm.push(a);me.pcm.rate=rt}catch(e){}}}
+    if(sc.turnComplete&&!me.bad&&echoEs(me,true)){me.bad=true;if(me.bub){try{me.bub.d.remove()}catch(e){}me.bub=null}}
+    if(sc.turnComplete&&me.bad){const src=me.inT.trim();me.bad=false;me.inT='';me.outT='';me.bub=null;me.pcm=[];me.turns++;
+      if(src){D.last='fix es→'+cfg.out;dbg();jobs.push({text:src,es:true});pump()}return}
     if(sc.turnComplete){me.turns++;showLive(me);if(me.bub){const o2=me.outT.trim();addActions(me.bub.d,o2,me.lang||cfg.his,me.pcm)}me.inT='';me.outT='';me.bub=null;me.pcm=[]}
   };
   ws.onerror=()=>{};
@@ -481,6 +487,12 @@ setInterval(()=>{
     if(!live)liveConnect();
   }catch(e){}
 },1000);
+/* the live model sometimes repeats Spanish in Spanish: catch it and translate again */
+function echoEs(me,end){const inn=me.inT.trim(),out=me.outT.trim();
+  if(/[\u0600-\u06FF]/.test(out)||/[\u0600-\u06FF]/.test(inn))return false;
+  const wi=inn.split(/\s+/).length,wo=out.split(/\s+/).length;
+  if(wo<(end?1:3)||wi<(end?1:2))return false;
+  return isEs(inn)&&isEs(out)}
 function liveClose(){if(live){const w=live.ws;live=null;try{w.close()}catch(e){}}stopPlay()}
 function liveSend(x,sr){
   const ratio=sr/16000,len=Math.floor(x.length/ratio),pcm=new Int16Array(len);
