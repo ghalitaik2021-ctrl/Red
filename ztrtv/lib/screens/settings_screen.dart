@@ -461,7 +461,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 4),
           const Text(
               'Si l\'image se fige ou fait des carrés alors que le son continue, '
-              'essayez « Compatible », puis « Logiciel ». '
+              'essayez « Direct », puis « Compatible », puis « Logiciel ». '
               'Le changement s\'applique à la prochaine chaîne ouverte.',
               style: TextStyle(color: kMuted, fontSize: 12.5)),
           const SizedBox(height: 12),

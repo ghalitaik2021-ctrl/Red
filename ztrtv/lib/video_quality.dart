@@ -11,10 +11,12 @@ class VideoQuality {
 
   /// How the picture is decoded. Some TVs show blocks or a frozen picture
   /// (sound still fine) with the default; another mode fixes it.
-  /// 'auto' (default), 'copy' (TV chip, safer path), 'sw' (by the app).
+  /// 'auto' (default), 'direct' (the TV draws the picture itself, lightest),
+  /// 'copy' (TV chip, safer path), 'sw' (by the app).
   static String decoder = 'auto';
   static const decoders = [
     ('auto', 'Automatique'),
+    ('direct', 'Direct'),
     ('copy', 'Compatible'),
     ('sw', 'Logiciel'),
   ];
@@ -46,7 +48,11 @@ class VideoQuality {
   }
 
   static VideoControllerConfiguration get controllerConfig =>
-      enhanced || decoder != 'auto'
+      decoder == 'direct' && Platform.isAndroid
+          // Straight to the screen: no copy, no filters (lightest).
+          ? const VideoControllerConfiguration(
+              vo: 'mediacodec_embed', hwdec: 'mediacodec')
+          : enhanced || decoder != 'auto'
           // GPU output so the quality filters below can work.
           ? VideoControllerConfiguration(vo: 'gpu', hwdec: _hwdec)
           : const VideoControllerConfiguration();
@@ -82,7 +88,7 @@ class VideoQuality {
         'cache-pause-initial': 'no',
       },
     };
-    if (enhanced) {
+    if (enhanced && decoder != 'direct') {
       props.addAll({
         'scale': 'ewa_lanczossharp',
         'cscale': 'ewa_lanczossharp',
