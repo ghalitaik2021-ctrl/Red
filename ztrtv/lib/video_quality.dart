@@ -9,10 +9,35 @@ class VideoQuality {
   /// "Image améliorée": better scaling, less banding. Uses more power.
   static bool enhanced = false;
 
+  /// How the picture is decoded. Some TVs show blocks or a frozen picture
+  /// (sound still fine) with the default; another mode fixes it.
+  /// 'auto' (default), 'copy' (TV chip, safer path), 'sw' (by the app).
+  static String decoder = 'auto';
+  static const decoders = [
+    ('auto', 'Automatique'),
+    ('copy', 'Compatible'),
+    ('sw', 'Logiciel'),
+  ];
+
   static Future<void> load() async {
     final p = await SharedPreferences.getInstance();
     enhanced = p.getBool('hq_video') ?? false;
+    decoder = p.getString('decoder') ?? 'auto';
   }
+
+  static Future<void> setDecoder(String v) async {
+    decoder = v;
+    final p = await SharedPreferences.getInstance();
+    await p.setString('decoder', v);
+  }
+
+  static String? get _hwdec => switch (decoder) {
+        'sw' => 'no',
+        'copy' => Platform.isAndroid ? 'mediacodec-copy' : 'auto-copy',
+        _ => enhanced
+            ? (Platform.isAndroid ? 'mediacodec-copy' : 'auto-copy')
+            : null,
+      };
 
   static Future<void> setEnhanced(bool v) async {
     enhanced = v;
@@ -20,12 +45,11 @@ class VideoQuality {
     await p.setBool('hq_video', v);
   }
 
-  static VideoControllerConfiguration get controllerConfig => enhanced
-      // GPU output so the quality filters below can work.
-      ? VideoControllerConfiguration(
-          vo: 'gpu',
-          hwdec: Platform.isAndroid ? 'mediacodec-copy' : 'auto-copy')
-      : const VideoControllerConfiguration();
+  static VideoControllerConfiguration get controllerConfig =>
+      enhanced || decoder != 'auto'
+          // GPU output so the quality filters below can work.
+          ? VideoControllerConfiguration(vo: 'gpu', hwdec: _hwdec)
+          : const VideoControllerConfiguration();
 
   /// Bigger buffer (fewer freezes) + optional picture enhancement.
   static Future<void> apply(Player player, {bool live = true}) async {
@@ -42,6 +66,8 @@ class VideoQuality {
       ].join(','),
       'network-timeout': '15',
       'hls-bitrate': 'max',
+      // Software decoding: use every core of the TV box.
+      if (decoder == 'sw') 'vd-lavc-threads': '0',
       if (live) ...{
         // Keep ~20 s of picture ahead so short slowdowns are not seen.
         'cache': 'yes',

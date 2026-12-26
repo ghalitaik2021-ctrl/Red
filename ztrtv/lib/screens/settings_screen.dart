@@ -5,6 +5,7 @@ import '../config.dart';
 import '../device.dart';
 import '../video_quality.dart';
 import '../stalker.dart';
+import '../widgets/cards.dart';
 import '../widgets/stb.dart';
 
 class SettingsScreen extends StatefulWidget {
@@ -442,6 +443,45 @@ class _SettingsScreenState extends State<SettingsScreen> {
   }
 
   Widget _qualityCard() {
+    return Column(children: [
+      _decoderCard(),
+      const SizedBox(height: 16),
+      _enhancedCard(),
+    ]);
+  }
+
+  Widget _decoderCard() {
+    return StbPanel(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Décodage vidéo',
+              style: TextStyle(color: kText, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 4),
+          const Text(
+              'Si l\'image se fige ou fait des carrés alors que le son continue, '
+              'essayez « Compatible », puis « Logiciel ». '
+              'Le changement s\'applique à la prochaine chaîne ouverte.',
+              style: TextStyle(color: kMuted, fontSize: 12.5)),
+          const SizedBox(height: 12),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final (id, label) in VideoQuality.decoders)
+              Pill(
+                text: label,
+                selected: VideoQuality.decoder == id,
+                onTap: () async {
+                  await VideoQuality.setDecoder(id);
+                  if (mounted) setState(() {});
+                },
+              ),
+          ]),
+        ],
+      ),
+    );
+  }
+
+  Widget _enhancedCard() {
     return StbPanel(
       padding: const EdgeInsets.all(6),
       child: Material(
