@@ -66,6 +66,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
   bool _loading = true;
   bool _bar = true;
   List<EpgEntry> _epg = const [];
+  final _root = FocusNode();
+
+  /// Live: channel list shown over the picture (OK button).
+  bool _list = false;
 
   PlayItem get _item => widget.items[_i];
 
@@ -178,6 +182,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
       }
     });
     if (!reconnect) _flash();
+    final cid = _item.channelId;
+    if (widget.live && !reconnect && cid != null && Session.portal != null) {
+      Device.addRecentChannel(Session.portal!.url, cid);
+    }
     try {
       final urls = await _item.resolve();
       if (id != _openId || !mounted) return;
@@ -260,6 +268,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
     final repeat = e is KeyRepeatEvent;
     final k = e.logicalKey;
+    // The list moves with the arrows and OK by itself.
+    if (_list) return KeyEventResult.ignored;
     if (widget.live) {
       if (repeat) return KeyEventResult.handled;
       if (k == LogicalKeyboardKey.channelUp || k == LogicalKeyboardKey.arrowUp) {
@@ -274,6 +284,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
       if (k == LogicalKeyboardKey.select ||
           k == LogicalKeyboardKey.enter ||
           k == LogicalKeyboardKey.numpadEnter) {
+        _openList();
+        return KeyEventResult.handled;
+      }
+      if (k == LogicalKeyboardKey.arrowLeft ||
+          k == LogicalKeyboardKey.arrowRight) {
         _flash();
         return KeyEventResult.handled;
       }
@@ -549,6 +564,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _completedSub?.cancel();
     _bufferingSub?.cancel();
     _heightSub?.cancel();
+    _root.dispose();
     _player.dispose();
     SystemChrome.setPreferredOrientations(const []);
     SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
@@ -557,9 +573,15 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
+    return PopScope(
+      canPop: !_list,
+      onPopInvokedWithResult: (did, _) {
+        if (!did) _closeList();
+      },
+      child: Scaffold(
       backgroundColor: Colors.black,
       body: Focus(
+        focusNode: _root,
         autofocus: true,
         onKeyEvent: _onKey,
         child: Stack(
@@ -658,10 +680,50 @@ class _PlayerScreenState extends State<PlayerScreen> {
                 right: 0,
                 child: _infoBar(),
               ),
+            if (widget.live && _list)
+              Positioned.fill(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: _closeList,
+                  child: Container(color: Colors.black38),
+                ),
+              ),
+            if (widget.live && _list)
+              Positioned(
+                left: 0,
+                top: 0,
+                bottom: 0,
+                child: _ChannelPanel(
+                  items: widget.items,
+                  current: _i,
+                  onPick: (i) {
+                    _closeList();
+                    if (i != _i) {
+                      _i = i;
+                      _open();
+                    }
+                  },
+                ),
+              ),
           ],
         ),
       ),
+    ),
     );
+  }
+
+  void _openList() {
+    _hide?.cancel();
+    setState(() {
+      _list = true;
+      _bar = false;
+    });
+  }
+
+  void _closeList() {
+    if (!_list) return;
+    setState(() => _list = false);
+    _root.requestFocus();
   }
 
   Widget _topBar() {
@@ -697,6 +759,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
             onPressed: _tracks,
           ),
           if (widget.live && widget.items.length > 1) ...[
+            IconButton(
+              color: kText,
+              tooltip: 'Liste des chaînes',
+              icon: const Icon(Icons.format_list_bulleted_rounded),
+              onPressed: _openList,
+            ),
             IconButton(
               color: kText,
               icon: const Icon(Icons.keyboard_arrow_up),
@@ -864,6 +932,125 @@ class _PlayerScreenState extends State<PlayerScreen> {
             label: const Text('Réessayer'),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Channel list over the live picture. Opens on the current channel.
+class _ChannelPanel extends StatefulWidget {
+  final List<PlayItem> items;
+  final int current;
+  final void Function(int index) onPick;
+  const _ChannelPanel(
+      {required this.items, required this.current, required this.onPick});
+
+  @override
+  State<_ChannelPanel> createState() => _ChannelPanelState();
+}
+
+class _ChannelPanelState extends State<_ChannelPanel> {
+  static const _row = 66.0;
+  late final _scroll = ScrollController(
+      initialScrollOffset: ((widget.current - 3) * _row).clamp(0.0, 1e9));
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final w = (MediaQuery.sizeOf(context).width * 0.42).clamp(280.0, 420.0);
+    return Container(
+      width: w,
+      color: kBgTop.withOpacity(0.96),
+      child: SafeArea(
+        right: false,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 14, 18, 10),
+              child: Row(children: [
+                const Expanded(
+                  child: Text('Chaînes',
+                      style: TextStyle(
+                          color: kText,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800)),
+                ),
+                Text('${widget.items.length}',
+                    style: const TextStyle(color: kMuted)),
+              ]),
+            ),
+            Expanded(
+              child: FocusTraversalGroup(
+                child: ListView.builder(
+                  controller: _scroll,
+                  itemExtent: _row,
+                  padding: const EdgeInsets.fromLTRB(10, 0, 10, 16),
+                  itemCount: widget.items.length,
+                  itemBuilder: (_, i) {
+                    final it = widget.items[i];
+                    final cur = i == widget.current;
+                    return Padding(
+                      padding: const EdgeInsets.only(bottom: 6),
+                      child: StbFocus(
+                        autofocus: cur,
+                        onTap: () => widget.onPick(i),
+                        borderRadius: BorderRadius.circular(14),
+                        builder: (_, f) => Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 10),
+                          decoration: BoxDecoration(
+                            color: f
+                                ? kAccent
+                                : cur
+                                    ? kPanelLight
+                                    : Colors.transparent,
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                          child: Row(children: [
+                            SizedBox(
+                              width: 34,
+                              child: Text('${it.number ?? i + 1}',
+                                  style: TextStyle(
+                                      color: f ? kOnAccent : kMuted,
+                                      fontSize: 13,
+                                      fontWeight: FontWeight.w700)),
+                            ),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(8),
+                              child: Container(
+                                color: kPanelLight,
+                                child: NetImage(
+                                    url: it.logo, width: 56, height: 40),
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(it.title,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                      color: f ? kOnAccent : kText,
+                                      fontSize: 15,
+                                      fontWeight: FontWeight.w700)),
+                            ),
+                            if (cur)
+                              Icon(Icons.play_arrow_rounded,
+                                  color: f ? kOnAccent : kAccent),
+                          ]),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

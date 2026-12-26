@@ -10,11 +10,16 @@ import 'replay_screen.dart';
 
 const allChannelsId = '__all__';
 const favoritesId = '__fav__';
+const recentId = '__recent__';
+
+/// Called after the player closes, so the "Récentes" list is up to date.
+final channelsWatched = ValueNotifier<int>(0);
 
 Future<void> openChannel(
     BuildContext context, List<StbChannel> list, int i) async {
   Device.setLastChannel(Session.portal!.url, list[i].id);
   await playLive(context, list, i);
+  channelsWatched.value++;
 }
 
 /// "Direct" tab: categories and their channels.
@@ -32,12 +37,25 @@ class _LiveTabState extends State<LiveTab> {
   List<Genre> _genres = const [];
   List<StbChannel> _all = const [];
   Set<String> _favs = {};
+  List<String> _recent = const [];
   String _genre = allChannelsId;
 
   @override
   void initState() {
     super.initState();
+    channelsWatched.addListener(_reloadRecent);
     _load();
+  }
+
+  @override
+  void dispose() {
+    channelsWatched.removeListener(_reloadRecent);
+    super.dispose();
+  }
+
+  Future<void> _reloadRecent() async {
+    final r = await Device.recentChannels(Session.portal!.url);
+    if (mounted) setState(() => _recent = r);
   }
 
   Future<void> _load() async {
@@ -50,12 +68,14 @@ class _LiveTabState extends State<LiveTab> {
         Catalog.liveGenres(),
         Catalog.channels(),
         Device.favorites(Session.portal!.url),
+        Device.recentChannels(Session.portal!.url),
       ]);
       if (!mounted) return;
       setState(() {
         _genres = r[0] as List<Genre>;
         _all = r[1] as List<StbChannel>;
         _favs = r[2] as Set<String>;
+        _recent = r[3] as List<String>;
         _loading = false;
       });
     } catch (e) {
@@ -71,6 +91,9 @@ class _LiveTabState extends State<LiveTab> {
   List<StbChannel> get _channels => switch (_genre) {
         allChannelsId => _all,
         favoritesId => _all.where((c) => _favs.contains(c.id)).toList(),
+        recentId => [
+            for (final id in _recent) ..._all.where((c) => c.id == id)
+          ],
         _ => _all.where((c) => c.genreId == _genre).toList(),
       };
 
@@ -107,6 +130,7 @@ class _LiveTabState extends State<LiveTab> {
       ]);
     }
     final cats = [
+      if (_recent.isNotEmpty) const Genre(recentId, 'Récentes'),
       const Genre(allChannelsId, 'Toutes'),
       const Genre(favoritesId, 'Favoris'),
       ..._genres,

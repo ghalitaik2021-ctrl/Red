@@ -24,10 +24,19 @@ class Portal {
   final String name;
   final String url;
   final bool remote; // added from the website
+  /// Optional password: needed to see the link, change or delete the list.
+  final String pin;
 
-  const Portal({required this.name, required this.url, this.remote = false});
+  const Portal(
+      {required this.name,
+      required this.url,
+      this.remote = false,
+      this.pin = ''});
 
-  Map<String, dynamic> toJson() => {'name': name, 'url': url};
+  bool get locked => pin.isNotEmpty;
+
+  Map<String, dynamic> toJson() =>
+      {'name': name, 'url': url, if (pin.isNotEmpty) 'pin': pin};
 }
 
 class Device {
@@ -152,7 +161,8 @@ class Device {
       out.add(Portal(
           name: name.isEmpty ? 'Portail ${out.length + 1}' : name,
           url: url,
-          remote: remote));
+          remote: remote,
+          pin: (e['pin'] ?? '').toString()));
     }
     return out;
   }
@@ -222,6 +232,16 @@ class Device {
 
   static Future<void> setFavorites(String portal, Set<String> ids) async =>
       (await _prefs).setStringList('fav:$portal', ids.toList());
+
+  /// Channels watched lately, newest first.
+  static Future<List<String>> recentChannels(String portal) async =>
+      (await _prefs).getStringList('recent_ch:$portal') ?? const <String>[];
+
+  static Future<void> addRecentChannel(String portal, String id) async {
+    final l = [id, ...(await recentChannels(portal)).where((e) => e != id)];
+    await (await _prefs)
+        .setStringList('recent_ch:$portal', l.take(30).toList());
+  }
 
   static Future<String?> lastChannel(String portal) async =>
       (await _prefs).getString('last_ch:$portal');

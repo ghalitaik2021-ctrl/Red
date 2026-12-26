@@ -343,13 +343,17 @@ class _ForYouState extends State<_ForYou> {
     final url = Session.portal!.url;
     final favs = await Device.favorites(url);
     final last = await Device.lastChannel(url);
+    final recent = await Device.recentChannels(url);
     final adult = {
       for (final g in await Catalog.liveGenres())
         if (Catalog.isAdult(g.title)) g.id
     };
     final ok = all.where((c) => !adult.contains(c.genreId)).toList();
     final seen = <String>{};
+    final byId = {for (final c in ok) c.id: c};
     return [
+      for (final id in recent)
+        if (byId[id] != null && seen.add(id)) byId[id]!,
       for (final c in ok)
         if (c.id == last && seen.add(c.id)) c,
       for (final c in ok)
@@ -373,15 +377,19 @@ class _ForYouState extends State<_ForYou> {
           const SizedBox(height: 260, child: StbLoading())
         else if (featured.isNotEmpty)
           _Featured(items: featured),
-        Shelf<StbChannel>(
-          title: 'Chaînes en direct',
-          height: cw * 0.62 + 34,
-          load: _channels,
-          onSeeAll: () => widget.go(1),
-          item: (c, l, i) => ChannelCard(
-              channel: l[i],
-              width: cw,
-              onTap: () => openChannel(context, l, i)),
+        ValueListenableBuilder<int>(
+          valueListenable: channelsWatched,
+          builder: (_, n, __) => Shelf<StbChannel>(
+            key: ValueKey('live$n'),
+            title: 'Chaînes en direct',
+            height: cw * 0.62 + 34,
+            load: _channels,
+            onSeeAll: () => widget.go(1),
+            item: (c, l, i) => ChannelCard(
+                channel: l[i],
+                width: cw,
+                onTap: () => openChannel(context, l, i)),
+          ),
         ),
         for (final (m, g) in _rows)
           Shelf<VodItem>(

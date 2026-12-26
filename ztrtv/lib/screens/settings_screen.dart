@@ -72,8 +72,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   /// Add a new portal/list (old == null) or change an existing one.
   Future<void> _edit(Portal? old) async {
+    if (old != null && !await _askPin(old)) return;
     final name = TextEditingController(text: old?.name ?? '');
     final url = TextEditingController(text: old?.url ?? 'http://');
+    final pin = TextEditingController(text: old?.pin ?? '');
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
@@ -103,6 +105,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       : 'http://exemple.com:8080/c/',
                 ),
               ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: pin,
+                obscureText: true,
+                decoration: const InputDecoration(
+                  labelText: 'Mot de passe (facultatif)',
+                  helperText:
+                      'Protège la liste : il faudra ce mot de passe pour voir le lien, la modifier ou la supprimer.',
+                  helperMaxLines: 3,
+                ),
+              ),
             ],
           ),
         ),
@@ -124,7 +137,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
         name: name.text.trim().isEmpty
             ? (isM3u ? 'Ma liste' : 'Mon portail')
             : name.text.trim(),
-        url: u);
+        url: u,
+        pin: pin.text.trim());
     final local = await Device.localPortals();
     final at = old == null ? -1 : local.indexWhere((e) => e.url == old.url);
     local.removeWhere((e) =>
@@ -295,10 +309,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
             Row(children: [
               Expanded(child: StbRow(
               leadingWidget: Icon(
-                  p.remote ? Icons.cloud_outlined : Icons.link,
+                  p.remote
+                      ? Icons.cloud_outlined
+                      : p.locked
+                          ? Icons.lock_rounded
+                          : Icons.link,
                   color: kMuted,
                   size: 20),
-              text: '${p.name}   —   ${p.url}',
+              // Locked list: the link stays hidden.
+              text: p.locked ? p.name : '${p.name}   —   ${p.url}',
               selected: p.url == active,
               trailing: _connecting == p.url
                   ? const SizedBox(
@@ -364,7 +383,42 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  /// Locked list: asks its password. True when it is right (or no password).
+  Future<bool> _askPin(Portal p) async {
+    if (!p.locked) return true;
+    final c = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        backgroundColor: kPanel,
+        title: const Text('Liste protégée'),
+        content: TextField(
+          controller: c,
+          autofocus: true,
+          obscureText: true,
+          decoration: const InputDecoration(labelText: 'Mot de passe'),
+          onSubmitted: (_) => Navigator.pop(d, true),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(d, false),
+              child: const Text('Annuler')),
+          FilledButton(
+              style: FilledButton.styleFrom(
+                  backgroundColor: kAccent, foregroundColor: kOnAccent),
+              onPressed: () => Navigator.pop(d, true),
+              child: const Text('Valider')),
+        ],
+      ),
+    );
+    if (ok != true) return false;
+    if (c.text.trim() == p.pin) return true;
+    _toast('Mot de passe incorrect.');
+    return false;
+  }
+
   Future<void> _confirmDelete(Portal p) async {
+    if (!await _askPin(p)) return;
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
