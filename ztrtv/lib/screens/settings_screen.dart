@@ -460,6 +460,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               style: TextStyle(color: kText, fontWeight: FontWeight.w700)),
           const SizedBox(height: 4),
           const Text(
+              '« Recommandé » marche sur la plupart des TV et box. '
               'Si l\'image se fige ou fait des carrés alors que le son continue, '
               'essayez « Direct », puis « Compatible », puis « Logiciel ». '
               'Le changement s\'applique à la prochaine chaîne ouverte.',

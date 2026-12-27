@@ -2,11 +2,9 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:media_kit/media_kit.dart';
-import 'package:media_kit_video/media_kit_video.dart';
 
 import '../device.dart';
-import '../video_quality.dart';
+import '../engine.dart';
 import '../stalker.dart';
 import '../widgets/stb.dart';
 
@@ -41,9 +39,7 @@ class PlayerScreen extends StatefulWidget {
 }
 
 class _PlayerScreenState extends State<PlayerScreen> {
-  late final Player _player = Player();
-  late final VideoController _controller =
-      VideoController(_player, configuration: VideoQuality.controllerConfig);
+  late final VideoEngine _player = VideoEngine.create(live: widget.live);
   int _videoHeight = 0;
   StreamSubscription<int?>? _heightSub;
   StreamSubscription<String>? _errorSub;
@@ -81,36 +77,36 @@ class _PlayerScreenState extends State<PlayerScreen> {
       DeviceOrientation.landscapeLeft,
       DeviceOrientation.landscapeRight,
     ]);
-    _errorSub = _player.stream.error.listen((e) {
+    _errorSub = _player.onError.listen((e) {
       if (!mounted) return;
       // mpv also reports small non-fatal problems (a subtitle track, a
       // codec it skips...). Only react if the video is really not moving.
-      final pos = _player.state.position;
+      final pos = _player.position;
       Future.delayed(const Duration(seconds: 8), () {
         if (!mounted || _reconnecting) return;
         // Still loading: the watchdog decides if it is really stuck.
-        if (_player.state.buffering) return;
-        final moved = _player.state.position != pos;
-        if (moved && _player.state.position > Duration.zero) return;
-        if (_player.state.position > Duration.zero && _player.state.playing) {
+        if (_player.buffering) return;
+        final moved = _player.position != pos;
+        if (moved && _player.position > Duration.zero) return;
+        if (_player.position > Duration.zero && _player.playing) {
           return;
         }
         if (_u + 1 < _urls.length) {
           _u++;
-          _player.open(Media(_urls[_u], httpHeaders: Session.streamHeaders));
+          _player.open(_urls[_u], Session.streamHeaders);
           return;
         }
         _reconnect();
       });
     });
     // A live stream that "ends" means the connection dropped.
-    _completedSub = _player.stream.completed.listen((done) {
+    _completedSub = _player.onCompleted.listen((done) {
       if (!done || !mounted || _loading) return;
       if (widget.live) {
         _reconnect();
       } else {
-        final d = _player.state.duration;
-        final p = _player.state.position;
+        final d = _player.duration;
+        final p = _player.position;
         if (d > Duration.zero &&
             p > Duration.zero &&
             d - p > const Duration(seconds: 60)) {
@@ -118,21 +114,20 @@ class _PlayerScreenState extends State<PlayerScreen> {
         }
       }
     });
-    VideoQuality.apply(_player, live: widget.live);
-    _heightSub = _player.stream.height.listen((h) {
+    _heightSub = _player.onHeight.listen((h) {
       if (mounted && h != null && h != _videoHeight) {
         setState(() => _videoHeight = h);
       }
     });
-    _bufferingSub = _player.stream.buffering.listen((b) {
+    _bufferingSub = _player.onBuffering.listen((b) {
       _bufferingSince = b ? (_bufferingSince ?? DateTime.now()) : null;
     });
     // Frozen picture: the position has not moved for a long time while it
     // should be playing. Films get more time (big files load slower).
     _watchdog = Timer.periodic(const Duration(seconds: 4), (_) {
-      final pos = _player.state.position;
+      final pos = _player.position;
       final now = DateTime.now();
-      if (pos != _lastPos || !_player.state.playing || _loading) {
+      if (pos != _lastPos || !_player.playing || _loading) {
         _lastPos = pos;
         _lastMove = now;
       } else if (!_reconnecting &&
@@ -150,8 +145,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
   /// that grows a little (2 s, 4 s, 6 s… up to 10 s).
   void _reconnect() {
     if (!mounted || _retryTimer?.isActive == true) return;
-    if (!widget.live && _player.state.position > Duration.zero) {
-      _resumeAt = _player.state.position;
+    if (!widget.live && _player.position > Duration.zero) {
+      _resumeAt = _player.position;
     }
     _retries++;
     final wait = Duration(seconds: (_retries * 2).clamp(2, 10));
@@ -191,13 +186,13 @@ class _PlayerScreenState extends State<PlayerScreen> {
       if (id != _openId || !mounted) return;
       _urls = urls;
       _u = 0;
-      await _player.open(Media(urls.first, httpHeaders: Session.streamHeaders));
+      await _player.open(urls.first, Session.streamHeaders);
       if (id != _openId || !mounted) return;
       setState(() => _loading = false);
       if (!widget.live && _resumeAt > Duration.zero) {
         final at = _resumeAt;
         try {
-          await _player.stream.duration
+          await _player.onDuration
               .firstWhere((d) => d > Duration.zero)
               .timeout(const Duration(seconds: 20));
           if (id == _openId) await _player.seek(at);
@@ -241,7 +236,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _hide?.cancel();
     _hide = Timer(const Duration(seconds: 5), () {
       if (!mounted) return;
-      if (!widget.live && !_player.state.playing) return; // paused: keep it
+      if (!widget.live && !_player.playing) return; // paused: keep it
       setState(() => _bar = false);
     });
   }
@@ -255,7 +250,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   void _seek(int seconds) {
-    final pos = _player.state.position + Duration(seconds: seconds);
+    final pos = _player.position + Duration(seconds: seconds);
     _player.seek(pos < Duration.zero ? Duration.zero : pos);
   }
 
@@ -388,10 +383,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
         ),
       ),
       child: StreamBuilder<Duration>(
-        stream: _player.stream.position,
+        stream: _player.onPosition,
         builder: (context, _) {
-          final pos = _player.state.position;
-          final dur = _player.state.duration;
+          final pos = _player.position;
+          final dur = _player.duration;
           final max = dur.inMilliseconds > 0 ? dur.inMilliseconds.toDouble() : 1.0;
           final value =
               (_dragging ?? pos.inMilliseconds.toDouble()).clamp(0.0, max);
@@ -443,9 +438,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     _flash();
                   }),
                   StreamBuilder<bool>(
-                    stream: _player.stream.playing,
+                    stream: _player.onPlaying,
                     builder: (context, _) => _ctl(
-                      _player.state.playing
+                      _player.playing
                           ? Icons.pause_circle_filled
                           : Icons.play_circle_fill,
                       _togglePlay,
@@ -498,19 +493,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
       );
 
 
-  String _trackLabel(String id, String? title, String? lang) {
-    if (id == 'auto') return 'Automatique';
-    if (id == 'no') return 'Désactivé';
-    final parts = [
-      if (title != null && title.isNotEmpty) title,
-      if (lang != null && lang.isNotEmpty) lang.toUpperCase(),
-    ];
-    return parts.isEmpty ? 'Piste $id' : parts.join(' · ');
-  }
-
   Future<void> _tracks() async {
-    final t = _player.state.tracks;
-    final cur = _player.state.track;
+    final (audio, subs) = await _player.tracks();
+    if (!mounted) return;
     await showModalBottomSheet(
       context: context,
       backgroundColor: kPanel,
@@ -525,12 +510,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   style: TextStyle(
                       color: kAccent, fontWeight: FontWeight.w700)),
             ),
-            for (final a in t.audio.where((a) => a.id != 'no'))
+            for (final a in audio)
               StbRow(
-                text: _trackLabel(a.id, a.title, a.language),
-                selected: a == cur.audio,
+                text: a.label,
+                selected: a.selected,
                 onTap: () {
-                  _player.setAudioTrack(a);
+                  _player.selectAudio(a);
                   Navigator.pop(c);
                 },
               ),
@@ -540,12 +525,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
                   style: TextStyle(
                       color: kAccent, fontWeight: FontWeight.w700)),
             ),
-            for (final s in t.subtitle)
+            for (final t in subs)
               StbRow(
-                text: _trackLabel(s.id, s.title, s.language),
-                selected: s == cur.subtitle,
+                text: t.label,
+                selected: t.selected,
                 onTap: () {
-                  _player.setSubtitleTrack(s);
+                  _player.selectSubtitle(t);
                   Navigator.pop(c);
                 },
               ),
@@ -595,9 +580,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                         if (v < -200) _zap(1);
                         if (v > 200) _zap(-1);
                       },
-                      child: Video(
-                          controller: _controller,
-                          controls: NoVideoControls),
+                      child: _player.view(),
                     )
                   : GestureDetector(
                       behavior: HitTestBehavior.opaque,
@@ -615,9 +598,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                         _flash();
                       },
                       onDoubleTap: () {},
-                      child: Video(
-                          controller: _controller,
-                          controls: NoVideoControls),
+                      child: _player.view(),
                     ),
             ),
             if (_loading && !_reconnecting)

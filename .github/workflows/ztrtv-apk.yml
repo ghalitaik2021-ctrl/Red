@@ -47,7 +47,7 @@ jobs:
         run: dart run flutter_launcher_icons -f icons.yaml
 
       - name: Build APK
-        run: flutter build apk --release --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }}
+        run: flutter build apk --release --target-platform android-arm,android-arm64 --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }}
 
       - name: Rename APK
         run: |

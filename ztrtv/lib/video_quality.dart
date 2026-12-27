@@ -11,11 +11,11 @@ class VideoQuality {
 
   /// How the picture is decoded. Some TVs show blocks or a frozen picture
   /// (sound still fine) with the default; another mode fixes it.
-  /// 'auto' (default), 'direct' (the TV draws the picture itself, lightest),
+  /// 'auto' (default: ExoPlayer, like most IPTV apps), 'direct' (the TV draws the picture itself, lightest),
   /// 'copy' (TV chip, safer path), 'sw' (by the app).
   static String decoder = 'auto';
   static const decoders = [
-    ('auto', 'Automatique'),
+    ('auto', 'Recommandé'),
     ('direct', 'Direct'),
     ('copy', 'Compatible'),
     ('sw', 'Logiciel'),
