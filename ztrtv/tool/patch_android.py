@@ -415,7 +415,11 @@ for gp in [Path("android/app/build.gradle.kts")]:
         g = gp.read_text(encoding="utf-8")
         g = g.replace("    defaultConfig {", """    defaultConfig {
         ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a") }""", 1)
-        g = g.replace("    buildTypes {", """    lint {
+        g = g.replace("    buildTypes {", """    packaging {
+        jniLibs { excludes += listOf("lib/x86_64/**", "lib/x86/**") }
+    }
+
+    lint {
         checkReleaseBuilds = false
         abortOnError = false
     }
