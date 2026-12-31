@@ -14,9 +14,9 @@ h2{margin:26px 0 4px;color:#FFB627} p{line-height:1.6} .r{direction:rtl;text-ali
 <a class="b" href="https://supabase.com/dashboard/project/jydjaztpyieaaunzmftk/sql/new" target="_blank" rel="noopener">Ouvrir Supabase</a>
 <h2 class="r">3. لصق الكود وضغط على Run</h2>
 <p class="r">إلا بانت ليك رسالة تأكيد، قبلها. خاصك تشوف:</p>
-<p style="color:#2ee59d;font-weight:700">Code secret installé ✔</p>
+<p style="color:#2ee59d;font-weight:700">Mot de passe installé ✔</p>
 <textarea id="sql" readonly>-- ============================================================
--- Code secret (4 à 8 chiffres) sur un portail / une liste M3U :
+-- Mot de passe (4 à 20 caractères) sur un portail / une liste M3U :
 -- sans le code, personne ne voit le lien, ne le modifie ni ne le supprime.
 -- L&#x27;admin peut toujours supprimer ou changer le code (code oublié).
 -- À coller UNE FOIS dans Supabase &gt; SQL Editor &gt; Run (relançable sans risque).
@@ -32,7 +32,7 @@ language plpgsql volatile set search_path = public, extensions as $$
 declare c text := trim(coalesce(p_pin, &#x27;&#x27;));
 begin
   if c = &#x27;&#x27; then return null; end if;
-  if c !~ &#x27;^[0-9]{4,8}$&#x27; then raise exception &#x27;Le code doit contenir 4 à 8 chiffres&#x27;; end if;
+  if length(c) &lt; 4 or length(c) &gt; 20 then raise exception &#x27;Le mot de passe doit contenir 4 à 20 caractères&#x27;; end if;
   return crypt(c, gen_salt(&#x27;bf&#x27;));
 end $$;
 
@@ -46,7 +46,7 @@ begin
   if d.id is null then return &#x27;Lien introuvable&#x27;; end if;
   if d.pin_hash is null then return null; end if;
   if d.pin_wait &gt; now() then return &#x27;Trop d&#x27;&#x27;essais : réessayez dans 15 minutes&#x27;; end if;
-  if trim(coalesce(p_pin, &#x27;&#x27;)) = &#x27;&#x27; then return &#x27;Lien protégé : entrez le code&#x27;; end if;
+  if trim(coalesce(p_pin, &#x27;&#x27;)) = &#x27;&#x27; then return &#x27;Lien protégé : entrez le mot de passe&#x27;; end if;
   if d.pin_hash = crypt(trim(p_pin), d.pin_hash) then
     update device_portals set pin_fails = 0, pin_wait = null where id = p_id;
     return null;
@@ -56,7 +56,7 @@ begin
      set pin_fails = case when n &gt;= 5 then 0 else n end,
          pin_wait  = case when n &gt;= 5 then now() + interval &#x27;15 minutes&#x27; end
    where id = p_id;
-  return &#x27;Code incorrect&#x27;;
+  return &#x27;Mot de passe incorrect&#x27;;
 end $$;
 
 -- ---------- appli ----------
@@ -243,7 +243,7 @@ to anon, authenticated;
 
 commit;
 notify pgrst, &#x27;reload schema&#x27;;
-select &#x27;Code secret installé ✔&#x27; as resultat;
+select &#x27;Mot de passe installé ✔&#x27; as resultat;
 </textarea>
 <script>
 document.getElementById('c').onclick = async () => {

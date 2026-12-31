@@ -109,9 +109,11 @@
       <input id="plName" placeholder="Ex : Mon portail" maxlength="60">
       <label for="plUrl">Lien du portail</label>
       <input id="plUrl" placeholder="http://exemple.com:8080/c/" required>
-      <label for="plPin">🔒 Code secret (facultatif, 4 à 8 chiffres)</label>
-      <input id="plPin" class="mono" inputmode="numeric" maxlength="8" placeholder="Ex : 4 chiffres" autocomplete="off">
-      <p class="tip" style="margin-top:6px">Avec un code, personne ne peut voir le lien, le modifier ou le supprimer sans ce code.</p>
+      <label for="plPin">🔒 Mot de passe (facultatif)</label>
+      <input id="plPin" type="password" maxlength="20" placeholder="Choisissez votre mot de passe" autocomplete="new-password">
+      <label for="plPin2">Confirmer le mot de passe</label>
+      <input id="plPin2" type="password" maxlength="20" placeholder="Retapez le même mot de passe" autocomplete="new-password">
+      <p class="tip" style="margin-top:6px">Avec un mot de passe, personne ne peut voir le lien, le modifier ou le supprimer sans ce mot de passe.</p>
       <button class="primary" id="addBtn" type="submit">Ajouter le portail</button>
       <button class="ghost hidden" id="cancelEdit" type="button" style="width:100%;margin-top:10px">Annuler la modification</button>
       <div class="msg" id="addMsg"></div>
@@ -156,7 +158,7 @@ async function rpc(fn, body) {
     body: JSON.stringify(body),
   });
   const data = await r.json().catch(() => null);
-  if (r.status === 404 && 'p_pin' in body) throw new Error('Le code secret n\'est pas encore disponible, réessayez plus tard.');
+  if (r.status === 404 && 'p_pin' in body) throw new Error('Le mot de passe n\'est pas encore disponible, réessayez plus tard.');
   if (!r.ok) throw new Error((data && (data.message || data.hint)) || 'Erreur serveur, réessayez.');
   if (data && data.error) throw new Error(data.error);
   return data;
@@ -177,7 +179,7 @@ function render() {
     <div class="pl">
       <div class="info">
         <div class="name">${p.locked ? '🔒 ' : ''}${esc(p.name)}</div>
-        <div class="url">${p.locked ? 'Lien protégé par un code' : esc(p.url)}</div>
+        <div class="url">${p.locked ? 'Lien protégé par un mot de passe' : esc(p.url)}</div>
       </div>
       ${p.mine
         ? `<div class="row-btns">
@@ -191,7 +193,7 @@ function render() {
 // Code d'une liste protégée ('' si pas de code, null si annulé).
 function askCode(p) {
   if (!p.locked) return '';
-  const v = prompt('Code secret de « ' + p.name + ' » :');
+  const v = prompt('Mot de passe de « ' + p.name + ' » :');
   return v === null ? null : v.trim();
 }
 const withPin = (pin) => (pin ? { p_pin: pin } : {});
@@ -257,7 +259,7 @@ $('list').addEventListener('click', async (e) => {
     } catch (err) {
       return show($('listMsg'), err.message);
     }
-    $('plPin').value = code;
+    $('plPin').value = $('plPin2').value = code;
     $('plName').value = editing.name;
     $('plUrl').value = editing.url;
     $('formTitle').textContent = 'Modifier';
@@ -290,7 +292,8 @@ $('addForm').addEventListener('submit', async (e) => {
   const url = $('plUrl').value.trim();
   if (url.length < 8) return show($('addMsg'), 'Entrez un lien valide.');
   const pin = $('plPin').value.trim();
-  if (pin && !/^\d{4,8}$/.test(pin)) return show($('addMsg'), 'Le code doit contenir 4 à 8 chiffres.');
+  if (pin !== $('plPin2').value.trim()) return show($('addMsg'), 'Les deux mots de passe ne sont pas identiques.');
+  if (pin && pin.length < 4) return show($('addMsg'), 'Mot de passe trop court (4 caractères minimum).');
   $('addBtn').disabled = true;
   show($('addMsg'), '');
   try {

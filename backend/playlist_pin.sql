@@ -1,5 +1,5 @@
 -- ============================================================
--- Code secret (4 à 8 chiffres) sur un portail / une liste M3U :
+-- Mot de passe (4 à 20 caractères) sur un portail / une liste M3U :
 -- sans le code, personne ne voit le lien, ne le modifie ni ne le supprime.
 -- L'admin peut toujours supprimer ou changer le code (code oublié).
 -- À coller UNE FOIS dans Supabase > SQL Editor > Run (relançable sans risque).
@@ -15,7 +15,7 @@ language plpgsql volatile set search_path = public, extensions as $$
 declare c text := trim(coalesce(p_pin, ''));
 begin
   if c = '' then return null; end if;
-  if c !~ '^[0-9]{4,8}$' then raise exception 'Le code doit contenir 4 à 8 chiffres'; end if;
+  if length(c) < 4 or length(c) > 20 then raise exception 'Le mot de passe doit contenir 4 à 20 caractères'; end if;
   return crypt(c, gen_salt('bf'));
 end $$;
 
@@ -29,7 +29,7 @@ begin
   if d.id is null then return 'Lien introuvable'; end if;
   if d.pin_hash is null then return null; end if;
   if d.pin_wait > now() then return 'Trop d''essais : réessayez dans 15 minutes'; end if;
-  if trim(coalesce(p_pin, '')) = '' then return 'Lien protégé : entrez le code'; end if;
+  if trim(coalesce(p_pin, '')) = '' then return 'Lien protégé : entrez le mot de passe'; end if;
   if d.pin_hash = crypt(trim(p_pin), d.pin_hash) then
     update device_portals set pin_fails = 0, pin_wait = null where id = p_id;
     return null;
@@ -39,7 +39,7 @@ begin
      set pin_fails = case when n >= 5 then 0 else n end,
          pin_wait  = case when n >= 5 then now() + interval '15 minutes' end
    where id = p_id;
-  return 'Code incorrect';
+  return 'Mot de passe incorrect';
 end $$;
 
 -- ---------- appli ----------
@@ -226,4 +226,4 @@ to anon, authenticated;
 
 commit;
 notify pgrst, 'reload schema';
-select 'Code secret installé ✔' as resultat;
+select 'Mot de passe installé ✔' as resultat;
