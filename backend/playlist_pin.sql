@@ -194,6 +194,29 @@ begin
   return (select jsonb_build_object('url', url) from device_portals where id = p_id);
 end $$;
 
+-- Modifie un lien sur place, en une seule opération : jamais supprimé puis recréé.
+create or replace function public.customer_edit_portal(p_app text, p_mac text, p_id bigint, p_pin text, p_name text, p_url text, p_new_pin text)
+returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare m text := _customer_check(p_app, p_mac); u text := trim(coalesce(p_url, '')); e text;
+begin
+  if not exists (select 1 from device_portals where id = p_id and app = lower(p_app) and mac = m and added_by = 'client') then
+    return jsonb_build_object('error', 'Lien introuvable');
+  end if;
+  if u !~* '^https?://' then u := 'http://' || u; end if;
+  if length(u) < 12 or length(u) > 1000 then raise exception 'Lien invalide'; end if;
+  if exists (select 1 from device_portals where app = lower(p_app) and mac = m and url = u and id <> p_id) then
+    raise exception 'Ce lien est déjà ajouté pour cette MAC';
+  end if;
+  e := _pin_error(p_id, p_pin);
+  if e is not null then return jsonb_build_object('error', e); end if;
+  update device_portals
+     set name = left(coalesce(nullif(trim(p_name), ''), name), 60), url = u,
+         pin_hash = _pin_hash(p_new_pin), pin_fails = 0, pin_wait = null
+   where id = p_id;
+  return customer_portals(p_app, m);
+end $$;
+
 drop function if exists public.customer_del_portal(text, text, bigint);
 create or replace function public.customer_del_portal(p_app text, p_mac text, p_id bigint, p_pin text default null)
 returns jsonb
@@ -221,6 +244,7 @@ grant execute on function
   public.customer_portals(text, text),
   public.customer_add_portal(text, text, text, text, text),
   public.customer_open_portal(text, text, bigint, text),
+  public.customer_edit_portal(text, text, bigint, text, text, text, text),
   public.customer_del_portal(text, text, bigint, text)
 to anon, authenticated;
 

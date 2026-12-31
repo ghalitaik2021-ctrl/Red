@@ -206,8 +206,26 @@ function resetForm() {
   $('cancelEdit').classList.add('hidden');
 }
 
+// Does the server know passwords yet? (id 0 never exists: nothing is changed)
+let canProtect = false;
+async function checkProtect(m) {
+  try {
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/rpc/customer_edit_portal`, {
+      method: 'POST',
+      headers: { 'apikey': SUPABASE_KEY, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ p_app: APP, p_mac: m, p_id: 0, p_pin: null, p_name: '', p_url: '', p_new_pin: null }),
+    });
+    canProtect = r.ok;
+  } catch (_) { canProtect = false; }
+  for (const id of ['plPin', 'plPin2']) {
+    $(id).disabled = !canProtect;
+    if (!canProtect) $(id).placeholder = 'Bientôt disponible';
+  }
+}
+
 async function openDevice(m) {
   items = await rpc('customer_portals', { p_app: APP, p_mac: m });
+  await checkProtect(m);
   mac = m;
   try { localStorage.setItem(STORE, m); } catch (_) {}
   $('loginCard').classList.add('hidden');
@@ -298,10 +316,16 @@ $('addForm').addEventListener('submit', async (e) => {
   show($('addMsg'), '');
   try {
     const old = editing;
-    if (old && old.url === url) {
-      // Only the name changed: remove then add back with the new name.
-      await rpc('customer_del_portal', { p_app: APP, p_mac: mac, p_id: old.id, ...withPin(old.code) });
-      items = await rpc('customer_add_portal', { p_app: APP, p_mac: mac, p_name: name, p_url: url, ...withPin(pin) });
+    if (old && canProtect) {
+      // One single operation on the server: the list can never be lost.
+      items = await rpc('customer_edit_portal', { p_app: APP, p_mac: mac, p_id: old.id,
+        p_pin: old.code || null, p_name: name, p_url: url, p_new_pin: pin || null });
+    } else if (old && old.url === url) {
+      // Older server: same link, so remove then add back; restore it if that fails.
+      const add = (n) => rpc('customer_add_portal', { p_app: APP, p_mac: mac, p_name: n, p_url: url });
+      await rpc('customer_del_portal', { p_app: APP, p_mac: mac, p_id: old.id });
+      try { items = await add(name); }
+      catch (err) { items = await add(old.name); }
     } else {
       items = await rpc('customer_add_portal', { p_app: APP, p_mac: mac, p_name: name, p_url: url, ...withPin(pin) });
       if (old) items = await rpc('customer_del_portal', { p_app: APP, p_mac: mac, p_id: old.id, ...withPin(old.code) });
