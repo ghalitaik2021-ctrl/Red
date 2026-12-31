@@ -3,7 +3,7 @@ name: Build Smart ZTR M3U APK
 
 on:
   push:
-    branches: [main]
+    branches: [main, m3u-tv] # m3u-tv: test build, never offered to clients
     paths:
       - 'ztstb/**'
       - '.github/workflows/ztstb-m3u-apk.yml'
@@ -59,7 +59,20 @@ jobs:
           name: SmartZTR-M3U
           path: ztstb/SmartZTR-M3U.apk
 
+      - name: Publish test build
+        if: github.ref == 'refs/heads/m3u-tv'
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: smartztr-m3u-test
+          name: Smart ZTR M3U – version de test
+          body: Version de test, pas pour les clients.
+          files: ztstb/SmartZTR-M3U.apk
+          overwrite_files: true
+          prerelease: true
+          make_latest: false
+
       - name: Publish release
+        if: github.ref != 'refs/heads/m3u-tv'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: smartztr-m3u-v1.0.${{ github.run_number }}
@@ -68,6 +81,7 @@ jobs:
           files: ztstb/SmartZTR-M3U.apk
 
       - name: Update fixed download link (Downloader code)
+        if: github.ref != 'refs/heads/m3u-tv'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: smartztr-m3u-apk

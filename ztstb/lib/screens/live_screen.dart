@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:media_kit/media_kit.dart';
-import 'package:media_kit_video/media_kit_video.dart';
 
 import '../device.dart';
-import '../video_quality.dart';
+import '../engine.dart';
 import '../source.dart';
 import '../stalker.dart';
 import '../widgets/stb.dart';
@@ -27,9 +25,7 @@ class _LiveScreenState extends State<LiveScreen> {
   final Source _stb = Session.stb!;
   late final String _portal = Session.portal!.url;
 
-  late final Player _pv = Player();
-  late final VideoController _pvc =
-      VideoController(_pv, configuration: VideoQuality.controllerConfig);
+  late final VideoEngine _pv = VideoEngine.create(live: true);
 
   bool _loading = true;
   String? _error;
@@ -52,7 +48,6 @@ class _LiveScreenState extends State<LiveScreen> {
   @override
   void initState() {
     super.initState();
-    VideoQuality.apply(_pv);
     _load();
   }
 
@@ -158,7 +153,7 @@ class _LiveScreenState extends State<LiveScreen> {
     try {
       final url = await _stb.link('itv', c.cmd);
       if (id != _previewId || !mounted) return;
-      await _pv.open(Media(url, httpHeaders: Session.streamHeaders));
+      await _pv.open(url, Session.streamHeaders);
     } catch (_) {}
     final epg = await _stb.shortEpg(c.id);
     if (id == _previewId && mounted) setState(() => _epg = epg);
@@ -623,7 +618,7 @@ class _LiveScreenState extends State<LiveScreen> {
                           style: TextStyle(color: kMuted)))
                   : GestureDetector(
                       onTap: _openSel,
-                      child: Video(controller: _pvc, controls: NoVideoControls),
+                      child: _pv.view(),
                     ),
             ),
           ),

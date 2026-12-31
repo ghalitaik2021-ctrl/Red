@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
@@ -165,6 +167,10 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   const SizedBox(height: 16),
                   _portalsCard(),
                   const SizedBox(height: 16),
+                  if (isM3u && Platform.isAndroid) ...[
+                    _decoderCard(),
+                    const SizedBox(height: 16),
+                  ],
                   _qualityCard(),
                   const SizedBox(height: 16),
                   _helpCard(),
@@ -386,6 +392,35 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
     );
     if (ok == true) _delete(p);
+  }
+
+  Widget _decoderCard() {
+    return StbPanel(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Décodage vidéo',
+              style: TextStyle(color: kText, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 4),
+          const Text(
+              'Si vous avez le son sans l\'image, désactivez « Image améliorée » '
+              'et essayez « Direct », puis « Logiciel », puis « Compatible ». '
+              'Le changement s\'applique à la prochaine chaîne ouverte.',
+              style: TextStyle(color: kMuted, fontSize: 12.5)),
+          const SizedBox(height: 10),
+          for (final (id, label) in VideoQuality.decoders)
+            StbRow(
+              text: label,
+              selected: VideoQuality.decoder == id,
+              onTap: () async {
+                await VideoQuality.setDecoder(id);
+                if (mounted) setState(() {});
+              },
+            ),
+        ],
+      ),
+    );
   }
 
   Widget _qualityCard() {

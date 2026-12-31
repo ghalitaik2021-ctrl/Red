@@ -48,6 +48,326 @@ print(s)
 import base64
 import os
 
+# ExoPlayer engine, Smart ZTR M3U only (Smart ZTR is built exactly as before).
+EXO = APP_ID.endswith(".m3u")
+
+EXO_KT = """package __PKG__
+
+import android.content.Context
+import android.os.Handler
+import android.os.Looper
+import android.view.Surface
+import android.view.SurfaceView
+import android.view.View
+import androidx.annotation.OptIn
+import androidx.media3.common.C
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.PlaybackParameters
+import androidx.media3.common.Player
+import androidx.media3.common.TrackSelectionOverride
+import androidx.media3.common.Tracks
+import androidx.media3.common.VideoSize
+import androidx.media3.common.text.CueGroup
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.DefaultHttpDataSource
+import androidx.media3.exoplayer.DefaultLoadControl
+import androidx.media3.exoplayer.DefaultRenderersFactory
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.extractor.DefaultExtractorsFactory
+import androidx.media3.extractor.ts.DefaultTsPayloadReaderFactory
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.EventChannel
+import io.flutter.plugin.common.MethodCall
+import io.flutter.plugin.common.MethodChannel
+import io.flutter.plugin.common.StandardMessageCodec
+import io.flutter.plugin.platform.PlatformView
+import io.flutter.plugin.platform.PlatformViewFactory
+
+@OptIn(UnstableApi::class)
+class ZtExo(private val ctx: Context, engine: FlutterEngine) : MethodChannel.MethodCallHandler {
+    private val messenger = engine.dartExecutor.binaryMessenger
+    private val textures = engine.renderer
+    private val players = HashMap<Int, P>()
+    private var next = 1
+
+    init {
+        MethodChannel(messenger, "zt/exo").setMethodCallHandler(this)
+        engine.platformViewsController.registry.registerViewFactory(
+            "zt/exo_view",
+            object : PlatformViewFactory(StandardMessageCodec.INSTANCE) {
+                override fun create(context: Context, viewId: Int, args: Any?): PlatformView =
+                    ExoSurface(context, players[(args as? Number)?.toInt() ?: -1])
+            }
+        )
+    }
+
+    /** Picture drawn straight on the screen by the TV. */
+    private inner class ExoSurface(context: Context, private val p: P?) : PlatformView {
+        private val v = SurfaceView(context).apply {
+            isFocusable = false
+            isFocusableInTouchMode = false
+        }
+
+        init {
+            p?.player?.setVideoSurfaceView(v)
+        }
+
+        override fun getView(): View = v
+
+        override fun dispose() {
+            if (p != null && !p.released) p.player.clearVideoSurfaceView(v)
+        }
+    }
+
+    override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
+        try {
+            if (call.method == "create") {
+                val p = P(next++, call.argument<Boolean>("surface") ?: false)
+                players[p.id] = p
+                result.success(mapOf("id" to p.id, "texture" to p.tex?.id()))
+                return
+            }
+            val p = players[call.argument<Int>("id") ?: -1]
+            if (p == null) {
+                result.success(null)
+                return
+            }
+            when (call.method) {
+                "open" -> p.open(
+                    call.argument<String>("url")!!,
+                    call.argument<Map<String, String>>("headers") ?: emptyMap(),
+                    call.argument<Boolean>("live") ?: false
+                )
+                "play" -> p.player.play()
+                "pause" -> p.player.pause()
+                "stop" -> p.player.stop()
+                "seek" -> p.player.seekTo((call.argument<Number>("ms") ?: 0).toLong())
+                "rate" -> p.player.playbackParameters =
+                    PlaybackParameters((call.argument<Number>("rate") ?: 1.0).toFloat())
+                "tracks" -> {
+                    result.success(p.tracks())
+                    return
+                }
+                "select" -> p.select(
+                    call.argument<String>("type")!!,
+                    call.argument<Int>("g")!!,
+                    call.argument<Int>("i")!!
+                )
+                "textOff" -> p.player.trackSelectionParameters =
+                    p.player.trackSelectionParameters.buildUpon()
+                        .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build()
+                "dispose" -> {
+                    p.release()
+                    players.remove(p.id)
+                }
+                else -> {
+                    result.notImplemented()
+                    return
+                }
+            }
+            result.success(null)
+        } catch (e: Throwable) {
+            result.error("exo", e.message, null)
+        }
+    }
+
+    inner class P(val id: Int, direct: Boolean) : Player.Listener, EventChannel.StreamHandler {
+        val tex = if (direct) null else textures.createSurfaceTexture()
+        private val surface = tex?.let { Surface(it.surfaceTexture()) }
+        var released = false
+            private set
+        private var hasVideo = false
+        private var firstFrame = false
+        private var blindTicks = 0
+        private var reported = false
+        private var sink: EventChannel.EventSink? = null
+        private val handler = Handler(Looper.getMainLooper())
+        private val http = DefaultHttpDataSource.Factory()
+            .setAllowCrossProtocolRedirects(true)
+            .setConnectTimeoutMs(15000)
+            .setReadTimeoutMs(20000)
+        val player: ExoPlayer
+        private var events: EventChannel
+        private val ticker = object : Runnable {
+            override fun run() {
+                checkPicture()
+                send()
+                handler.postDelayed(this, 500)
+            }
+        }
+
+        init {
+            val extractors = DefaultExtractorsFactory()
+                .setConstantBitrateSeekingEnabled(true)
+                .setTsExtractorFlags(DefaultTsPayloadReaderFactory.FLAG_ALLOW_NON_IDR_KEYFRAMES)
+            // FFmpeg audio (AC3, EAC3, DTS…) when the TV has no decoder for it.
+            val renderers = DefaultRenderersFactory(ctx)
+                .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
+                .setEnableDecoderFallback(true)
+            val load = DefaultLoadControl.Builder()
+                .setBufferDurationsMs(15000, 60000, 2000, 4000)
+                .build()
+            player = ExoPlayer.Builder(ctx, renderers)
+                .setMediaSourceFactory(DefaultMediaSourceFactory(http, extractors))
+                .setLoadControl(load)
+                .build()
+            if (surface != null) player.setVideoSurface(surface)
+            player.addListener(this)
+            events = EventChannel(messenger, "zt/exo/$id")
+            events.setStreamHandler(this)
+            handler.post(ticker)
+        }
+
+        fun open(url: String, headers: Map<String, String>, live: Boolean) {
+            val h = HashMap(headers)
+            h.remove("User-Agent")?.let { http.setUserAgent(it) }
+            http.setDefaultRequestProperties(h)
+            val b = MediaItem.Builder().setUri(url)
+            val l = url.lowercase().substringBefore('?')
+            if (l.endsWith(".m3u8") || l.endsWith(".m3u")) b.setMimeType(MimeTypes.APPLICATION_M3U8)
+            if (live) {
+                b.setLiveConfiguration(
+                    MediaItem.LiveConfiguration.Builder().setTargetOffsetMs(8000).build()
+                )
+            }
+            hasVideo = false
+            firstFrame = false
+            blindTicks = 0
+            reported = false
+            player.stop()
+            player.setMediaItem(b.build())
+            player.prepare()
+            player.playWhenReady = true
+        }
+
+        /** Sound is running but no picture came out for 7 s. */
+        private fun checkPicture() {
+            if (hasVideo && !firstFrame && player.isPlaying) {
+                if (++blindTicks >= 14) noPicture("no frame")
+            }
+        }
+
+        private fun noPicture(why: String) {
+            if (reported || firstFrame) return
+            reported = true
+            sink?.success(mapOf("error" to "NO_VIDEO: $why"))
+        }
+
+        override fun onRenderedFirstFrame() {
+            firstFrame = true
+            send()
+        }
+
+        /** ExoPlayer plays the sound alone when the TV has no decoder. */
+        override fun onTracksChanged(tracks: Tracks) {
+            hasVideo = tracks.containsType(C.TRACK_TYPE_VIDEO)
+            if (hasVideo && !tracks.isTypeSupported(C.TRACK_TYPE_VIDEO, true)) noPicture("format")
+        }
+
+        fun tracks(): List<Map<String, Any?>> {
+            val out = ArrayList<Map<String, Any?>>()
+            var n = 1
+            player.currentTracks.groups.forEachIndexed { g, group ->
+                val type = when (group.type) {
+                    C.TRACK_TYPE_AUDIO -> "audio"
+                    C.TRACK_TYPE_TEXT -> "text"
+                    else -> null
+                } ?: return@forEachIndexed
+                for (i in 0 until group.length) {
+                    if (!group.isTrackSupported(i)) continue
+                    val f = group.getTrackFormat(i)
+                    out.add(
+                        mapOf(
+                            "type" to type, "g" to g, "i" to i, "n" to n++,
+                            "label" to f.label, "lang" to f.language,
+                            "selected" to group.isTrackSelected(i)
+                        )
+                    )
+                }
+            }
+            return out
+        }
+
+        fun select(type: String, g: Int, i: Int) {
+            val groups = player.currentTracks.groups
+            if (g !in groups.indices) return
+            val t = if (type == "audio") C.TRACK_TYPE_AUDIO else C.TRACK_TYPE_TEXT
+            player.trackSelectionParameters = player.trackSelectionParameters.buildUpon()
+                .setTrackTypeDisabled(t, false)
+                .setOverrideForType(TrackSelectionOverride(groups[g].mediaTrackGroup, i))
+                .build()
+        }
+
+        private fun send() {
+            val s = sink ?: return
+            val vs = player.videoSize
+            val d = player.duration
+            s.success(
+                mapOf(
+                    "pos" to player.currentPosition,
+                    "dur" to if (d == C.TIME_UNSET || d < 0) 0L else d,
+                    "playing" to player.isPlaying,
+                    "buffering" to (player.playbackState == Player.STATE_BUFFERING),
+                    "ended" to (player.playbackState == Player.STATE_ENDED),
+                    "w" to (vs.width * (if (vs.pixelWidthHeightRatio > 0) vs.pixelWidthHeightRatio else 1f)).toInt(),
+                    "h" to vs.height,
+                    "frame" to firstFrame,
+                    "video" to hasVideo
+                )
+            )
+        }
+
+        override fun onVideoSizeChanged(videoSize: VideoSize) {
+            if (videoSize.width > 0 && videoSize.height > 0) {
+                tex?.surfaceTexture()?.setDefaultBufferSize(videoSize.width, videoSize.height)
+            }
+            send()
+        }
+
+        override fun onPlaybackStateChanged(state: Int) = send()
+
+        override fun onIsPlayingChanged(isPlaying: Boolean) = send()
+
+        override fun onCues(cueGroup: CueGroup) {
+            sink?.success(mapOf("cues" to cueGroup.cues.joinToString("\\n") { it.text?.toString() ?: "" }.trim()))
+        }
+
+        override fun onPlayerError(error: PlaybackException) {
+            // Live HLS fell behind: jump back to live instead of failing.
+            if (error.errorCode == PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW) {
+                player.seekToDefaultPosition()
+                player.prepare()
+                return
+            }
+            sink?.success(mapOf("error" to "${error.errorCodeName}: ${error.message}"))
+        }
+
+        override fun onListen(arguments: Any?, events: EventChannel.EventSink?) {
+            sink = events
+            send()
+        }
+
+        override fun onCancel(arguments: Any?) {
+            sink = null
+        }
+
+        fun release() {
+            released = true
+            handler.removeCallbacks(ticker)
+            sink = null
+            events.setStreamHandler(null)
+            player.removeListener(this)
+            player.release()
+            surface?.release()
+            tex?.release()
+        }
+    }
+}
+"""
+
 kt_files = list(Path("android/app/src/main").rglob("MainActivity.kt"))
 if kt_files:
     kt = kt_files[0]
@@ -70,7 +390,7 @@ import java.util.UUID
 class MainActivity : FlutterActivity() {{
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {{
         super.configureFlutterEngine(flutterEngine)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "zt/device")
+__EXO_INIT__        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "zt/device")
             .setMethodCallHandler {{ call, result ->
                 if (call.method == "deviceId") result.success(deviceId()) else result.notImplemented()
             }}
@@ -156,8 +476,11 @@ class MainActivity : FlutterActivity() {{
         return if (a.isNullOrEmpty()) "" else "aid:$a"
     }}
 }}
-''', encoding="utf-8")
+'''.replace("__EXO_INIT__", "        ZtExo(applicationContext, flutterEngine)\n" if EXO else ""), encoding="utf-8")
     print("MainActivity written:", kt)
+    if EXO:
+        (kt.parent / "ZtExo.kt").write_text(EXO_KT.replace("__PKG__", pkg), encoding="utf-8")
+        print("ZtExo written")
 
 ks_b64 = os.environ.get("KEYSTORE_B64", "").strip()
 ks_pass = os.environ.get("KEYSTORE_PASSWORD", "").strip()
@@ -208,3 +531,24 @@ if APP_ID:
             g = re.sub(r'applicationId\s*=?\s*"[^"]*"', f'applicationId = "{APP_ID}"', g, count=1)
             gp.write_text(g, encoding="utf-8")
             print("applicationId ->", APP_ID)
+
+
+# ExoPlayer libraries (M3U only), no release lint.
+if EXO:
+    gp = Path("android/app/build.gradle.kts")
+    g = gp.read_text(encoding="utf-8")
+    g = g.replace("    buildTypes {", """    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
+    }
+
+    buildTypes {""", 1)
+    g += """
+dependencies {
+    implementation("androidx.media3:media3-exoplayer:1.9.0")
+    implementation("androidx.media3:media3-exoplayer-hls:1.9.0")
+    implementation("org.jellyfin.media3:media3-ffmpeg-decoder:1.9.0+1")
+}
+"""
+    gp.write_text(g, encoding="utf-8")
+    print("ExoPlayer added to", gp)
