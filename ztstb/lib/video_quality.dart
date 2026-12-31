@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -12,15 +13,18 @@ class VideoQuality {
   static bool enhanced = false;
 
   /// How the picture is decoded (Smart ZTR M3U on Android). See engine.dart.
-  /// 'auto' ExoPlayer with automatic fallback, 'direct' ExoPlayer drawing
-  /// straight on the screen, 'copy' mpv + TV chip, 'sw' decoded by the app.
+  /// 'auto' ExoPlayer with automatic fallback (on a TV it draws straight on
+  /// the screen), 'texture' ExoPlayer inside the app's picture, 'copy' mpv + TV chip, 'sw' decoded by the app.
   static String decoder = 'auto';
   static const decoders = [
     ('auto', 'Recommandé'),
-    ('direct', 'Direct'),
-    ('copy', 'Compatible'),
+    ('texture', 'Mode 2'),
+    ('copy', 'Mode 3'),
     ('sw', 'Logiciel'),
   ];
+
+  /// TV or box without touch screen.
+  static bool isTv = false;
 
   static Future<void> setDecoder(String v) async {
     decoder = v;
@@ -33,6 +37,10 @@ class VideoQuality {
     enhanced = p.getBool('hq_video') ?? false;
     if (isM3u && Platform.isAndroid) {
       decoder = p.getString('decoder') ?? 'auto';
+      try {
+        isTv = await const MethodChannel('zt/exo').invokeMethod<bool>('isTv') ??
+            false;
+      } catch (_) {}
     }
   }
 

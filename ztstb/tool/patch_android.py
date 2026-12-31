@@ -53,7 +53,10 @@ EXO = APP_ID.endswith(".m3u")
 
 EXO_KT = """package __PKG__
 
+import android.app.UiModeManager
 import android.content.Context
+import android.content.pm.PackageManager
+import android.content.res.Configuration
 import android.os.Handler
 import android.os.Looper
 import android.view.Surface
@@ -124,6 +127,16 @@ class ZtExo(private val ctx: Context, engine: FlutterEngine) : MethodChannel.Met
 
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         try {
+            if (call.method == "isTv") {
+                val pm = ctx.packageManager
+                val ui = ctx.getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager
+                result.success(
+                    ui?.currentModeType == Configuration.UI_MODE_TYPE_TELEVISION ||
+                        pm.hasSystemFeature(PackageManager.FEATURE_LEANBACK) ||
+                        !pm.hasSystemFeature(PackageManager.FEATURE_TOUCHSCREEN)
+                )
+                return
+            }
             if (call.method == "create") {
                 val p = P(next++, call.argument<Boolean>("surface") ?: false)
                 players[p.id] = p

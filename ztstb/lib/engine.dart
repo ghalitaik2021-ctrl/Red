@@ -54,8 +54,8 @@ abstract class VideoEngine {
   /// "Image améliorée" and the other modes keep mpv.
   static VideoEngine create({required bool live}) {
     if (!isM3u || !Platform.isAndroid) return MpvEngine(live: live);
-    if (VideoQuality.decoder == 'direct') {
-      return ExoEngine(live: live, surface: true);
+    if (VideoQuality.decoder == 'texture') {
+      return ExoEngine(live: live);
     }
     if (VideoQuality.decoder == 'auto' && !VideoQuality.enhanced) {
       return AutoEngine(live: live);
@@ -490,7 +490,7 @@ class AutoEngine extends VideoEngine {
 
   late VideoEngine _e = _exoNoPicture && !_exoOk
       ? MpvEngine(live: live, software: true)
-      : ExoEngine(live: live);
+      : ExoEngine(live: live, surface: VideoQuality.isTv);
   final _inner = ValueNotifier<VideoEngine?>(null);
   final _subs = <StreamSubscription>[];
   String? _url;
@@ -591,7 +591,7 @@ class AutoEngine extends VideoEngine {
     if (_switched && _exoOk && url != _url) {
       _switched = false;
       final old = _e;
-      _e = ExoEngine(live: live);
+      _e = ExoEngine(live: live, surface: VideoQuality.isTv);
       _wire();
       await old.dispose();
       if (_disposed) return;

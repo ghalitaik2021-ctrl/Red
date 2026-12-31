@@ -405,7 +405,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
           const SizedBox(height: 4),
           const Text(
               'Si vous avez le son sans l\'image, désactivez « Image améliorée » '
-              'et essayez « Direct », puis « Logiciel », puis « Compatible ». '
+              'et essayez « Mode 2 », puis « Logiciel », puis « Mode 3 ». '
               'Le changement s\'applique à la prochaine chaîne ouverte.',
               style: TextStyle(color: kMuted, fontSize: 12.5)),
           const SizedBox(height: 10),
