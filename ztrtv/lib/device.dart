@@ -31,12 +31,21 @@ class Portal {
       {required this.name,
       required this.url,
       this.remote = false,
-      this.pin = ''});
+      this.pin = '',
+      this.remoteLocked = false});
 
-  bool get locked => pin.isNotEmpty;
+  /// Protected on the panel / website (the code itself never comes here).
+  final bool remoteLocked;
+
+  bool get locked => pin.isNotEmpty || remoteLocked;
 
   Map<String, dynamic> toJson() =>
-      {'name': name, 'url': url, if (pin.isNotEmpty) 'pin': pin};
+      {
+        'name': name,
+        'url': url,
+        if (pin.isNotEmpty) 'pin': pin,
+        if (remoteLocked) 'locked': true,
+      };
 }
 
 class Device {
@@ -162,7 +171,8 @@ class Device {
           name: name.isEmpty ? 'Portail ${out.length + 1}' : name,
           url: url,
           remote: remote,
-          pin: (e['pin'] ?? '').toString()));
+          pin: remote ? '' : (e['pin'] ?? '').toString(),
+          remoteLocked: remote && e['locked'] == true));
     }
     return out;
   }
