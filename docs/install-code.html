@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="ar"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex"><title>Installation code secret</title>
+<style>
+body{margin:0;font-family:system-ui,sans-serif;background:#061821;color:#e8eefc;padding:18px}
+button,a.b{display:block;box-sizing:border-box;width:100%;padding:16px;font-size:18px;font-weight:800;border:0;border-radius:14px;background:#FFB627;color:#1c1400;margin-top:8px;text-align:center;text-decoration:none}
+textarea{width:100%;height:28vh;margin-top:10px;border-radius:10px;background:#0f2c38;color:#9fb3d1;border:1px solid #1f4b5c;font:11px monospace;padding:8px;box-sizing:border-box}
+h2{margin:26px 0 4px;color:#FFB627} p{line-height:1.6} .r{direction:rtl;text-align:right}
+.ok{display:none;color:#2ee59d;font-weight:700;text-align:center;margin-top:6px}
+</style></head><body>
+<h2 class="r">1. كوبي الكود</h2>
+<button id="c" type="button">📋 Copier</button><div class="ok" id="ok">✔ Copié</div>
+<h2 class="r">2. حل Supabase</h2>
+<a class="b" href="https://supabase.com/dashboard/project/jydjaztpyieaaunzmftk/sql/new" target="_blank" rel="noopener">Ouvrir Supabase</a>
+<h2 class="r">3. لصق الكود وضغط على Run</h2>
+<p class="r">إلا بانت ليك رسالة تأكيد، قبلها. خاصك تشوف:</p>
+<p style="color:#2ee59d;font-weight:700">Code secret installé ✔</p>
+<textarea id="sql" readonly>-- ============================================================
+-- Code secret (4 à 8 chiffres) sur un portail / une liste M3U :
+-- sans le code, personne ne voit le lien, ne le modifie ni ne le supprime.
+-- L&#x27;admin peut toujours supprimer ou changer le code (code oublié).
+-- À coller UNE FOIS dans Supabase &gt; SQL Editor &gt; Run (relançable sans risque).
+-- ============================================================
+begin;
+
+alter table public.device_portals add column if not exists pin_hash text;
+alter table public.device_portals add column if not exists pin_fails int not null default 0;
+alter table public.device_portals add column if not exists pin_wait timestamptz;
+
+create or replace function public._pin_hash(p_pin text) returns text
+language plpgsql volatile set search_path = public, extensions as $$
+declare c text := trim(coalesce(p_pin, &#x27;&#x27;));
+begin
+  if c = &#x27;&#x27; then return null; end if;
+  if c !~ &#x27;^[0-9]{4,8}$&#x27; then raise exception &#x27;Le code doit contenir 4 à 8 chiffres&#x27;; end if;
+  return crypt(c, gen_salt(&#x27;bf&#x27;));
+end $$;
+
+-- null = bon code (ou pas de code), sinon le message d&#x27;erreur.
+-- Renvoie le message au lieu d&#x27;une exception, pour garder le compteur d&#x27;essais.
+create or replace function public._pin_error(p_id bigint, p_pin text) returns text
+language plpgsql volatile security definer set search_path = public, extensions as $$
+declare d device_portals; n int;
+begin
+  select * into d from device_portals where id = p_id for update;
+  if d.id is null then return &#x27;Lien introuvable&#x27;; end if;
+  if d.pin_hash is null then return null; end if;
+  if d.pin_wait &gt; now() then return &#x27;Trop d&#x27;&#x27;essais : réessayez dans 15 minutes&#x27;; end if;
+  if trim(coalesce(p_pin, &#x27;&#x27;)) = &#x27;&#x27; then return &#x27;Lien protégé : entrez le code&#x27;; end if;
+  if d.pin_hash = crypt(trim(p_pin), d.pin_hash) then
+    update device_portals set pin_fails = 0, pin_wait = null where id = p_id;
+    return null;
+  end if;
+  n := d.pin_fails + 1;
+  update device_portals
+     set pin_fails = case when n &gt;= 5 then 0 else n end,
+         pin_wait  = case when n &gt;= 5 then now() + interval &#x27;15 minutes&#x27; end
+   where id = p_id;
+  return &#x27;Code incorrect&#x27;;
+end $$;
+
+-- ---------- appli ----------
+create or replace function public.app_portals(p_app text, p_mac text) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object(&#x27;name&#x27;, name, &#x27;url&#x27;, url,
+           &#x27;locked&#x27;, pin_hash is not null) order by created_at), &#x27;[]&#x27;::jsonb)
+  from device_portals where app = lower(p_app) and mac = _norm_mac(p_mac)
+$$;
+
+-- ---------- panel : listes ----------
+create or replace function public._portal_list(p_app text, p_mac text) returns jsonb
+language sql stable security definer set search_path = public as $$
+  select coalesce(jsonb_agg(jsonb_build_object(&#x27;id&#x27;, id, &#x27;name&#x27;, name,
+           &#x27;url&#x27;, case when pin_hash is null then url else &#x27;••••••••&#x27; end,
+           &#x27;locked&#x27;, pin_hash is not null,
+           &#x27;created_at&#x27;, created_at) order by created_at), &#x27;[]&#x27;::jsonb)
+  from device_portals where app = lower(p_app) and mac = _norm_mac(p_mac)
+$$;
+
+create or replace function public.admin_portals(p_pass text, p_app text, p_mac text) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+begin
+  if not _is_admin(p_pass) then raise exception &#x27;Mot de passe admin incorrect&#x27;; end if;
+  return coalesce((select jsonb_agg(jsonb_build_object(&#x27;id&#x27;, id, &#x27;name&#x27;, name, &#x27;url&#x27;, url,
+           &#x27;locked&#x27;, pin_hash is not null, &#x27;created_at&#x27;, created_at) order by created_at)
+    from device_portals where app = lower(p_app) and mac = _norm_mac(p_mac)), &#x27;[]&#x27;::jsonb);
+end $$;
+
+-- ---------- panel : ajouter (code facultatif) ----------
+drop function if exists public.admin_add_portal(text, text, text, text, text);
+drop function if exists public.reseller_add_portal(text, text, text, text, text, text);
+drop function if exists public._portal_add(text, text, text, text, uuid);
+
+create or replace function public._portal_add(p_app text, p_mac text, p_name text, p_url text, p_reseller uuid, p_pin text)
+returns void
+language plpgsql security definer set search_path = public as $$
+declare m text := _norm_mac(p_mac); u text := trim(coalesce(p_url, &#x27;&#x27;));
+begin
+  if length(m) &lt;&gt; 17 then raise exception &#x27;MAC invalide&#x27;; end if;
+  if u !~* &#x27;^https?://&#x27; then u := &#x27;http://&#x27; || u; end if;
+  if length(u) &lt; 12 then raise exception &#x27;Lien du portail invalide&#x27;; end if;
+  if exists (select 1 from device_portals where app = lower(p_app) and mac = m and url = u) then
+    raise exception &#x27;Ce portail est déjà ajouté pour cette MAC&#x27;;
+  end if;
+  insert into device_portals (app, mac, name, url, reseller_id, pin_hash)
+  values (lower(p_app), m, coalesce(nullif(trim(p_name), &#x27;&#x27;), &#x27;Portail&#x27;), u, p_reseller, _pin_hash(p_pin));
+end $$;
+
+create or replace function public.admin_add_portal(p_pass text, p_app text, p_mac text, p_name text, p_url text, p_pin text default null)
+returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+begin
+  if not _is_admin(p_pass) then raise exception &#x27;Mot de passe admin incorrect&#x27;; end if;
+  perform _portal_add(p_app, p_mac, p_name, p_url, null, p_pin);
+  return admin_portals(p_pass, p_app, p_mac);
+end $$;
+
+create or replace function public.reseller_add_portal(p_user text, p_pass text, p_app text, p_mac text, p_name text, p_url text, p_pin text default null)
+returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare r resellers := _reseller(p_user, p_pass);
+begin
+  perform _portal_add(p_app, p_mac, p_name, p_url, r.id, p_pin);
+  return _portal_list(p_app, p_mac);
+end $$;
+
+-- ---------- panel : supprimer / mettre un code ----------
+drop function if exists public.reseller_del_portal(text, text, bigint);
+
+create or replace function public.reseller_del_portal(p_user text, p_pass text, p_id bigint, p_pin text default null)
+returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare r resellers := _reseller(p_user, p_pass); e text;
+begin
+  if not exists (select 1 from device_portals where id = p_id and (reseller_id = r.id or reseller_id is null)) then
+    return jsonb_build_object(&#x27;error&#x27;, &#x27;Ce lien a été ajouté par un autre revendeur&#x27;);
+  end if;
+  e := _pin_error(p_id, p_pin);
+  if e is not null then return jsonb_build_object(&#x27;error&#x27;, e); end if;
+  delete from device_portals where id = p_id;
+  return jsonb_build_object(&#x27;ok&#x27;, true);
+end $$;
+
+create or replace function public.reseller_set_pin(p_user text, p_pass text, p_id bigint, p_pin text, p_new_pin text)
+returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare r resellers := _reseller(p_user, p_pass); e text;
+begin
+  if not exists (select 1 from device_portals where id = p_id and reseller_id = r.id) then
+    return jsonb_build_object(&#x27;error&#x27;, &#x27;Vous pouvez protéger seulement les liens que vous avez ajoutés&#x27;);
+  end if;
+  e := _pin_error(p_id, p_pin);
+  if e is not null then return jsonb_build_object(&#x27;error&#x27;, e); end if;
+  update device_portals set pin_hash = _pin_hash(p_new_pin), pin_fails = 0, pin_wait = null where id = p_id;
+  return jsonb_build_object(&#x27;ok&#x27;, true);
+end $$;
+
+-- p_pin est ignoré : l&#x27;admin n&#x27;a pas besoin de l&#x27;ancien code.
+create or replace function public.admin_set_pin(p_pass text, p_id bigint, p_pin text, p_new_pin text)
+returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+begin
+  if not _is_admin(p_pass) then raise exception &#x27;Mot de passe admin incorrect&#x27;; end if;
+  update device_portals set pin_hash = _pin_hash(p_new_pin), pin_fails = 0, pin_wait = null where id = p_id;
+  return jsonb_build_object(&#x27;ok&#x27;, true);
+end $$;
+
+-- ---------- site client ----------
+create or replace function public.customer_portals(p_app text, p_mac text) returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare m text := _customer_check(p_app, p_mac);
+begin
+  return coalesce((select jsonb_agg(jsonb_build_object(&#x27;id&#x27;, id, &#x27;name&#x27;, name,
+            &#x27;url&#x27;, case when pin_hash is null then url else &#x27;••••••••&#x27; end,
+            &#x27;locked&#x27;, pin_hash is not null,
+            &#x27;mine&#x27;, added_by = &#x27;client&#x27;) order by created_at)
+    from device_portals where app = lower(p_app) and mac = m), &#x27;[]&#x27;::jsonb);
+end $$;
+
+drop function if exists public.customer_add_portal(text, text, text, text);
+create or replace function public.customer_add_portal(p_app text, p_mac text, p_name text, p_url text, p_pin text default null)
+returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare m text := _customer_check(p_app, p_mac); u text := trim(coalesce(p_url, &#x27;&#x27;));
+begin
+  if u !~* &#x27;^https?://&#x27; then u := &#x27;http://&#x27; || u; end if;
+  if length(u) &lt; 12 or length(u) &gt; 1000 then raise exception &#x27;Lien invalide&#x27;; end if;
+  if (select count(*) from device_portals where app = lower(p_app) and mac = m and added_by = &#x27;client&#x27;) &gt;= 10 then
+    raise exception &#x27;Maximum 10 liens par appareil&#x27;;
+  end if;
+  if exists (select 1 from device_portals where app = lower(p_app) and mac = m and url = u) then
+    raise exception &#x27;Ce lien est déjà ajouté pour cette MAC&#x27;;
+  end if;
+  insert into device_portals (app, mac, name, url, added_by, pin_hash)
+  values (lower(p_app), m, left(coalesce(nullif(trim(p_name), &#x27;&#x27;),
+          case lower(p_app) when &#x27;smartztrm3u&#x27; then &#x27;Ma liste&#x27; else &#x27;Mon portail&#x27; end), 60), u, &#x27;client&#x27;, _pin_hash(p_pin));
+  return customer_portals(p_app, m);
+end $$;
+
+-- Ouvre un lien protégé (pour le modifier) : renvoie le vrai lien.
+create or replace function public.customer_open_portal(p_app text, p_mac text, p_id bigint, p_pin text)
+returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare m text := _customer_check(p_app, p_mac); e text;
+begin
+  if not exists (select 1 from device_portals where id = p_id and app = lower(p_app) and mac = m and added_by = &#x27;client&#x27;) then
+    return jsonb_build_object(&#x27;error&#x27;, &#x27;Lien introuvable&#x27;);
+  end if;
+  e := _pin_error(p_id, p_pin);
+  if e is not null then return jsonb_build_object(&#x27;error&#x27;, e); end if;
+  return (select jsonb_build_object(&#x27;url&#x27;, url) from device_portals where id = p_id);
+end $$;
+
+drop function if exists public.customer_del_portal(text, text, bigint);
+create or replace function public.customer_del_portal(p_app text, p_mac text, p_id bigint, p_pin text default null)
+returns jsonb
+language plpgsql security definer set search_path = public as $$
+declare m text := _customer_check(p_app, p_mac); e text;
+begin
+  if exists (select 1 from device_portals where id = p_id and app = lower(p_app) and mac = m and added_by = &#x27;client&#x27;) then
+    e := _pin_error(p_id, p_pin);
+    if e is not null then return jsonb_build_object(&#x27;error&#x27;, e); end if;
+    delete from device_portals where id = p_id;
+  end if;
+  return customer_portals(p_app, m);
+end $$;
+
+revoke all on function public._pin_hash(text), public._pin_error(bigint, text),
+  public._portal_list(text, text), public._portal_add(text, text, text, text, uuid, text)
+  from public, anon, authenticated;
+grant execute on function
+  public.app_portals(text, text), public.admin_portals(text, text, text),
+  public.admin_add_portal(text, text, text, text, text, text),
+  public.admin_set_pin(text, bigint, text, text),
+  public.reseller_add_portal(text, text, text, text, text, text, text),
+  public.reseller_del_portal(text, text, bigint, text),
+  public.reseller_set_pin(text, text, bigint, text, text),
+  public.customer_portals(text, text),
+  public.customer_add_portal(text, text, text, text, text),
+  public.customer_open_portal(text, text, bigint, text),
+  public.customer_del_portal(text, text, bigint, text)
+to anon, authenticated;
+
+commit;
+notify pgrst, &#x27;reload schema&#x27;;
+select &#x27;Code secret installé ✔&#x27; as resultat;
+</textarea>
+<script>
+document.getElementById('c').onclick = async () => {
+  const t = document.getElementById('sql');
+  try { await navigator.clipboard.writeText(t.value); }
+  catch (_) { t.focus(); t.select(); document.execCommand('copy'); }
+  document.getElementById('ok').style.display = 'block';
+};
+</script></body></html>

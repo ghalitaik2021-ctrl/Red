@@ -109,6 +109,9 @@
       <input id="plName" placeholder="Ex : Mon portail" maxlength="60">
       <label for="plUrl">Lien du portail</label>
       <input id="plUrl" placeholder="http://exemple.com:8080/c/" required>
+      <label for="plPin">🔒 Code secret (facultatif, 4 à 8 chiffres)</label>
+      <input id="plPin" class="mono" inputmode="numeric" maxlength="8" placeholder="Ex : 4 chiffres" autocomplete="off">
+      <p class="tip" style="margin-top:6px">Avec un code, personne ne peut voir le lien, le modifier ou le supprimer sans ce code.</p>
       <button class="primary" id="addBtn" type="submit">Ajouter le portail</button>
       <button class="ghost hidden" id="cancelEdit" type="button" style="width:100%;margin-top:10px">Annuler la modification</button>
       <div class="msg" id="addMsg"></div>
@@ -153,7 +156,9 @@ async function rpc(fn, body) {
     body: JSON.stringify(body),
   });
   const data = await r.json().catch(() => null);
+  if (r.status === 404 && 'p_pin' in body) throw new Error('Le code secret n\'est pas encore disponible, réessayez plus tard.');
   if (!r.ok) throw new Error((data && (data.message || data.hint)) || 'Erreur serveur, réessayez.');
+  if (data && data.error) throw new Error(data.error);
   return data;
 }
 
@@ -171,8 +176,8 @@ function render() {
   box.innerHTML = items.map((p, i) => `
     <div class="pl">
       <div class="info">
-        <div class="name">${esc(p.name)}</div>
-        <div class="url">${esc(p.url)}</div>
+        <div class="name">${p.locked ? '🔒 ' : ''}${esc(p.name)}</div>
+        <div class="url">${p.locked ? 'Lien protégé par un code' : esc(p.url)}</div>
       </div>
       ${p.mine
         ? `<div class="row-btns">
@@ -182,6 +187,14 @@ function render() {
         : '<span class="lock">🔒 Ajouté par votre revendeur</span>'}
     </div>`).join('');
 }
+
+// Code d'une liste protégée ('' si pas de code, null si annulé).
+function askCode(p) {
+  if (!p.locked) return '';
+  const v = prompt('Code secret de « ' + p.name + ' » :');
+  return v === null ? null : v.trim();
+}
+const withPin = (pin) => (pin ? { p_pin: pin } : {});
 
 function resetForm() {
   editing = null;
@@ -232,7 +245,19 @@ $('list').addEventListener('click', async (e) => {
   const ed = e.target.closest('[data-edit]');
   const del = e.target.closest('[data-del]');
   if (ed) {
-    editing = items[+ed.dataset.edit];
+    const p = items[+ed.dataset.edit];
+    const code = askCode(p);
+    if (code === null) return;
+    show($('listMsg'), '');
+    try {
+      const url = p.locked
+        ? (await rpc('customer_open_portal', { p_app: APP, p_mac: mac, p_id: p.id, p_pin: code })).url
+        : p.url;
+      editing = { ...p, url, code };
+    } catch (err) {
+      return show($('listMsg'), err.message);
+    }
+    $('plPin').value = code;
     $('plName').value = editing.name;
     $('plUrl').value = editing.url;
     $('formTitle').textContent = 'Modifier';
@@ -243,9 +268,11 @@ $('list').addEventListener('click', async (e) => {
   }
   if (del) {
     const p = items[+del.dataset.del];
+    const code = askCode(p);
+    if (code === null) return;
     if (!confirm('Supprimer « ' + p.name + ' » ?')) return;
     try {
-      items = await rpc('customer_del_portal', { p_app: APP, p_mac: mac, p_id: p.id });
+      items = await rpc('customer_del_portal', { p_app: APP, p_mac: mac, p_id: p.id, ...withPin(code) });
       if (editing && editing.id === p.id) resetForm();
       render();
       show($('listMsg'), 'Supprimé.', true);
@@ -262,17 +289,19 @@ $('addForm').addEventListener('submit', async (e) => {
   const name = $('plName').value.trim();
   const url = $('plUrl').value.trim();
   if (url.length < 8) return show($('addMsg'), 'Entrez un lien valide.');
+  const pin = $('plPin').value.trim();
+  if (pin && !/^\d{4,8}$/.test(pin)) return show($('addMsg'), 'Le code doit contenir 4 à 8 chiffres.');
   $('addBtn').disabled = true;
   show($('addMsg'), '');
   try {
     const old = editing;
     if (old && old.url === url) {
       // Only the name changed: remove then add back with the new name.
-      await rpc('customer_del_portal', { p_app: APP, p_mac: mac, p_id: old.id });
-      items = await rpc('customer_add_portal', { p_app: APP, p_mac: mac, p_name: name, p_url: url });
+      await rpc('customer_del_portal', { p_app: APP, p_mac: mac, p_id: old.id, ...withPin(old.code) });
+      items = await rpc('customer_add_portal', { p_app: APP, p_mac: mac, p_name: name, p_url: url, ...withPin(pin) });
     } else {
-      items = await rpc('customer_add_portal', { p_app: APP, p_mac: mac, p_name: name, p_url: url });
-      if (old) items = await rpc('customer_del_portal', { p_app: APP, p_mac: mac, p_id: old.id });
+      items = await rpc('customer_add_portal', { p_app: APP, p_mac: mac, p_name: name, p_url: url, ...withPin(pin) });
+      if (old) items = await rpc('customer_del_portal', { p_app: APP, p_mac: mac, p_id: old.id, ...withPin(old.code) });
     }
     resetForm();
     render();

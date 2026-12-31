@@ -195,6 +195,9 @@
         <input id="ptName" placeholder="Mon serveur" autocomplete="off">
         <label for="ptUrl">Lien du portail ou lien M3U</label>
         <input id="ptUrl" class="mono" placeholder="http://exemple.com:8080/c/" autocomplete="off" required>
+        <label for="ptPin">🔒 Code secret (facultatif, 4 à 8 chiffres)</label>
+        <input id="ptPin" class="mono" inputmode="numeric" maxlength="8" placeholder="Ex : 4 chiffres" autocomplete="off">
+        <p style="color:var(--muted);font-size:13px;margin:6px 0 0">Avec un code, personne ne peut voir le lien, le modifier ou le supprimer sans ce code.</p>
         <button class="primary" type="submit">Ajouter le portail</button>
         <div class="msg" id="ptMsg"></div>
       </form>
@@ -245,7 +248,7 @@ async function rpc(fn, body) {
   if (!res.ok) {
     let msg = 'Erreur serveur (' + res.status + ')';
     try { msg = JSON.parse(text).message || msg; } catch (_) {}
-    if (res.status === 404) msg = 'Le panel n\'est pas encore installé sur le serveur.';
+    if (res.status === 404) msg = body && ('p_pin' in body) ? 'Le code secret n\'est pas encore installé sur le serveur (Supabase).' : 'Le panel n\'est pas encore installé sur le serveur.';
     throw new Error(msg);
   }
   return text ? JSON.parse(text) : null;
@@ -389,15 +392,50 @@ $('logout').addEventListener('click', () => { store('admin', null); location.rel
 const AUTH = () => ({ p_pass: pass });
 const PFX = 'admin';
 
+function askCode(text) {
+  const v = prompt(text);
+  return v === null ? null : v.trim();
+}
+function checkCode(v) {
+  if (v && !/^\d{4,8}$/.test(v)) throw new Error('Le code doit contenir 4 à 8 chiffres.');
+  return v;
+}
+const NEEDS_OLD_CODE = PFX !== 'admin'; // l'admin peut tout débloquer
 function renderPortals(list, mac) {
   if (!list.length) { $('ptList').innerHTML = '<div class="empty">Aucun portail pour ' + esc(mac) + '</div>'; return; }
-  $('ptList').innerHTML = '<table><tr><th>Nom</th><th>Lien</th><th></th></tr>' +
-    list.map(p => `<tr><td>${esc(p.name)}</td><td class="mono" style="word-break:break-all">${esc(p.url)}</td>` +
-      `<td><button class="danger" data-id="${p.id}" type="button">Supprimer</button></td></tr>`).join('') + '</table>';
-  document.querySelectorAll('#ptList button').forEach(b => b.addEventListener('click', async () => {
-    if (!confirm('Supprimer ce portail ?')) return;
-    try { await rpc(PFX + '_del_portal', { ...AUTH(), p_id: parseInt(b.dataset.id, 10) }); loadPortals(); }
-    catch (e) { show($('ptMsg'), e.message); }
+  $('ptList').innerHTML = list.map((p, i) => `
+    <div class="rs">
+      <div class="rs-name">${p.locked ? '🔒 ' : ''}${esc(p.name)}</div>
+      <div class="rs-meta mono" style="word-break:break-all">${p.locked && NEEDS_OLD_CODE ? 'Lien protégé par un code' : esc(p.url)}</div>
+      <div class="rs-btns">
+        ${'locked' in p ? `<button class="edit" type="button" data-pin="${i}">${p.locked ? '🔑 Changer le code' : '🔒 Mettre un code'}</button>` : ''}
+        <button class="danger" type="button" data-del="${i}">Supprimer</button>
+      </div>
+    </div>`).join('');
+  $('ptList').querySelectorAll('button').forEach(b => b.addEventListener('click', async () => {
+    const p = list[+(b.dataset.pin ?? b.dataset.del)];
+    hide($('ptMsg'));
+    try {
+      let old = null;
+      if (p.locked && NEEDS_OLD_CODE) {
+        old = askCode('Code secret de « ' + p.name + ' » :');
+        if (old === null) return;
+      }
+      let r, done;
+      if (b.dataset.pin !== undefined) {
+        const np = askCode(p.locked ? 'Nouveau code (4 à 8 chiffres). Laissez vide pour retirer le code :' : 'Code secret (4 à 8 chiffres) :');
+        if (np === null || (!np && !p.locked)) return;
+        r = await rpc(PFX + '_set_pin', { ...AUTH(), p_id: p.id, p_pin: old, p_new_pin: checkCode(np) || null });
+        done = np ? 'Code enregistré ✔ Gardez-le bien.' : 'Code retiré ✔';
+      } else {
+        if (!confirm('Supprimer « ' + p.name + ' » ?')) return;
+        r = await rpc(PFX + '_del_portal', { ...AUTH(), p_id: p.id, ...(old ? { p_pin: old } : {}) });
+        done = 'Supprimé ✔';
+      }
+      if (r && r.error) throw new Error(r.error);
+      await loadPortals();
+      show($('ptMsg'), done, 'ok');
+    } catch (e) { show($('ptMsg'), e.message); }
   }));
 }
 async function loadPortals() {
@@ -416,11 +454,13 @@ $('ptForm').addEventListener('submit', async (e) => {
   if (!mac) { show($('ptMsg'), 'Adresse MAC invalide'); return; }
   $('ptMac').value = mac;
   try {
+    const pin = checkCode($('ptPin').value.trim());
     const list = await rpc(PFX + '_add_portal', { ...AUTH(), p_app: $('ptApp').value, p_mac: mac,
-      p_name: $('ptName').value, p_url: $('ptUrl').value });
+      p_name: $('ptName').value, p_url: $('ptUrl').value, ...(pin ? { p_pin: pin } : {}) });
     renderPortals(list, mac);
     $('ptUrl').value = '';
-    show($('ptMsg'), 'Portail ajouté ✔ Il apparaît dans l\'application du client (moins d\'une minute, ou au redémarrage).', 'ok');
+    $('ptPin').value = '';
+    show($('ptMsg'), (pin ? 'Portail ajouté avec un code 🔒 Il' : 'Portail ajouté ✔ Il') + ' apparaît dans l\'application du client (moins d\'une minute, ou au redémarrage).', 'ok');
   } catch (err) { show($('ptMsg'), err.message); }
 });
 
