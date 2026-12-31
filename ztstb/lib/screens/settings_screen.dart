@@ -74,8 +74,11 @@ class _SettingsScreenState extends State<SettingsScreen> {
 
   /// Add a new portal/list (old == null) or change an existing one.
   Future<void> _edit(Portal? old) async {
+    if (old != null && !await _askPin(old)) return;
     final name = TextEditingController(text: old?.name ?? '');
     final url = TextEditingController(text: old?.url ?? 'http://');
+    final pin = TextEditingController(text: old?.pin ?? '');
+    if (!mounted) return;
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
@@ -83,6 +86,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         title: Text(old != null
             ? (isM3u ? 'Modifier la liste' : 'Modifier le portail')
             : (isM3u ? 'Ajouter une liste M3U' : 'Ajouter un portail')),
+        scrollable: true,
         content: SizedBox(
           width: 460,
           child: Column(
@@ -103,6 +107,18 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   hintText: isM3u
                       ? 'http://serveur:8080/get.php?username=…&password=…&type=m3u_plus'
                       : 'http://exemple.com:8080/c/',
+                ),
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: pin,
+                keyboardType: TextInputType.number,
+                obscureText: true,
+                decoration: const InputDecoration(
+                  labelText: 'Code secret (facultatif)',
+                  helperText:
+                      'Il faudra ce code pour voir le lien, le modifier ou le supprimer.',
+                  helperMaxLines: 3,
                 ),
               ),
             ],
@@ -126,7 +142,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
         name: name.text.trim().isEmpty
             ? (isM3u ? 'Ma liste' : 'Mon portail')
             : name.text.trim(),
-        url: u);
+        url: u,
+        pin: pin.text.trim());
     final local = await Device.localPortals();
     final at = old == null ? -1 : local.indexWhere((e) => e.url == old.url);
     local.removeWhere((e) =>
@@ -302,10 +319,15 @@ class _SettingsScreenState extends State<SettingsScreen> {
             Row(children: [
               Expanded(child: StbRow(
               leadingWidget: Icon(
-                  p.remote ? Icons.cloud_outlined : Icons.link,
+                  p.locked
+                      ? Icons.lock_rounded
+                      : p.remote
+                          ? Icons.cloud_outlined
+                          : Icons.link,
                   color: kMuted,
                   size: 20),
-              text: '${p.name}   —   ${p.url}',
+              // Protected: the link stays hidden.
+              text: p.locked ? p.name : '${p.name}   —   ${p.url}',
               selected: p.url == active,
               trailing: _connecting == p.url
                   ? const SizedBox(
@@ -371,7 +393,43 @@ class _SettingsScreenState extends State<SettingsScreen> {
     );
   }
 
+  /// Protected link: asks its code. True when it is right (or no code).
+  Future<bool> _askPin(Portal p) async {
+    if (!p.locked) return true;
+    final c = TextEditingController();
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (d) => AlertDialog(
+        backgroundColor: kPanel,
+        title: Text(isM3u ? 'Liste protégée' : 'Portail protégé'),
+        content: TextField(
+          controller: c,
+          autofocus: true,
+          obscureText: true,
+          keyboardType: TextInputType.number,
+          decoration: const InputDecoration(labelText: 'Code secret'),
+          onSubmitted: (_) => Navigator.pop(d, true),
+        ),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(d, false),
+              child: const Text('Annuler')),
+          FilledButton(
+              style: FilledButton.styleFrom(
+                  backgroundColor: kAccent, foregroundColor: kOnAccent),
+              onPressed: () => Navigator.pop(d, true),
+              child: const Text('Valider')),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return false;
+    if (c.text.trim() == p.pin) return true;
+    _toast('Code incorrect.');
+    return false;
+  }
+
   Future<void> _confirmDelete(Portal p) async {
+    if (!await _askPin(p) || !mounted) return;
     final ok = await showDialog<bool>(
       context: context,
       builder: (c) => AlertDialog(
